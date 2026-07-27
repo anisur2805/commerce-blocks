@@ -1,0 +1,43 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "landingPage": "/shop-demo/",
+  "preferredVersions": {
+    "php": "8.2",
+    "wp": "latest"
+  },
+  "steps": [
+    {
+      "step": "installPlugin",
+      "pluginData": {
+        "resource": "wordpress.org/plugins",
+        "slug": "woocommerce"
+      },
+      "options": {
+        "activate": true
+      }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": {
+        "resource": "bundled",
+        "path": "/commerce-blocks.zip"
+      },
+      "options": {
+        "activate": true
+      }
+    },
+    {
+      "step": "runPHP",
+      "code": "<?php require '/wordpress/wp-load.php'; $cats = ['Clothing' => 19, 'Accessories' => 20, 'Footwear' => 21]; foreach ($cats as $name => $parent) { wp_insert_term($name, 'product_cat', ['parent' => 0]); } $products = [['name' => 'Classic T-Shirt', 'price' => '19.99', 'featured' => true, 'cat' => ['Clothing']], ['name' => 'Denim Jacket', 'price' => '89.99', 'sale' => '69.99', 'cat' => ['Clothing']], ['name' => 'Leather Boots', 'price' => '149.99', 'featured' => true, 'cat' => ['Footwear']], ['name' => 'Canvas Sneakers', 'price' => '59.99', 'sale' => '44.99', 'cat' => ['Footwear']], ['name' => 'Wool Scarf', 'price' => '29.99', 'cat' => ['Accessories']], ['name' => 'Silk Tie', 'price' => '39.99', 'sale' => '29.99', 'featured' => true, 'cat' => ['Accessories']], ['name' => 'Cotton Hoodie', 'price' => '49.99', 'cat' => ['Clothing']], ['name' => 'Linen Pants', 'price' => '79.99', 'cat' => ['Clothing']], ['name' => 'Cashmere Sweater', 'price' => '129.99', 'sale' => '99.99', 'featured' => true, 'cat' => ['Clothing']], ['name' => 'Baseball Cap', 'price' => '24.99', 'cat' => ['Accessories']], ['name' => 'Leather Belt', 'price' => '44.99', 'cat' => ['Accessories']], ['name' => 'Sunglasses', 'price' => '89.99', 'sale' => '59.99', 'featured' => true, 'cat' => ['Accessories']]]; foreach ($products as $p) { $id = wp_insert_post(['post_title' => $p['name'], 'post_type' => 'product', 'post_status' => 'publish', 'post_content' => '<!-- wp:paragraph --><p>High quality ' . strtolower($p['name']) . '.</p><!-- /wp:paragraph -->']); update_post_meta($id, '_regular_price', $p['price']); update_post_meta($id, '_price', $p['price']); if (isset($p['sale'])) { update_post_meta($id, '_sale_price', $p['sale']); update_post_meta($id, '_price', $p['sale']); } if (!empty($p['featured'])) { wp_set_object_terms($id, 'featured', 'product_tag'); } foreach ($p['cat'] as $cat) { $term = get_term_by('name', $cat, 'product_cat'); if ($term) wp_set_object_terms($id, (int)$term->term_id, 'product_cat'); } update_post_meta($id, '_stock_status', 'instock'); update_post_meta($id, '_thumbnail_id', 0); update_post_meta($id, 'total_sales', rand(5, 50)); } echo 'Created ' . count($products) . ' products';"
+    },
+    {
+      "step": "wp-cli",
+      "command": "wp post create --post_type=page --post_title='Shop Demo' --post_name='shop-demo' --post_status=publish --post_content='<!-- wp:commerce-blocks/product-grid {\"queryType\":\"recent\",\"number\":8,\"pagination\":{\"enable\":true,\"type\":\"numbers\"}} /-->'"
+    },
+    {
+      "step": "login",
+      "username": "admin",
+      "password": "password"
+    }
+  ]
+}

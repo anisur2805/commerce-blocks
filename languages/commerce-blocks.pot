@@ -1,0 +1,356 @@
+# Copyright (C) 2026 Commerce Blocks
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Project-Id-Version: Commerce Blocks 1.0.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/commerce-blocks\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-07-27T14:58:14+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: commerce-blocks\n"
+
+#. Plugin Name of the plugin
+#. Author of the plugin
+#: commerce-blocks.php
+#: src/Admin/Settings.php:47
+#: src/Plugin.php:40
+#: src/Plugin.php:65
+msgid "Commerce Blocks"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: commerce-blocks.php
+msgid "https://github.com/commerce-blocks/commerce-blocks"
+msgstr ""
+
+#. Description of the plugin
+#: commerce-blocks.php
+msgid "A modern, SSR-first, block-native WooCommerce product-grid plugin with live filtering, pagination, and AJAX add-to-cart."
+msgstr ""
+
+#. translators: 1: minimum PHP version, 2: current PHP version
+#: commerce-blocks.php:71
+#, php-format
+msgid "Commerce Blocks requires PHP %1$s or higher. You are running PHP %2$s."
+msgstr ""
+
+#: commerce-blocks.php:78
+msgid "Commerce Blocks requires WooCommerce to be installed and active."
+msgstr ""
+
+#. translators: 1: minimum WooCommerce version, 2: current WooCommerce version
+#: commerce-blocks.php:82
+#, php-format
+msgid "Commerce Blocks requires WooCommerce %1$s or higher. You are running WooCommerce %2$s."
+msgstr ""
+
+#: src/Admin/Settings.php:46
+msgid "Commerce Blocks Settings"
+msgstr ""
+
+#: src/Admin/Settings.php:66
+msgid "Delete Data on Uninstall"
+msgstr ""
+
+#: src/Admin/Settings.php:74
+msgid "Completely remove all plugin data when the plugin is deleted."
+msgstr ""
+
+#. translators: %d: number of products
+#: src/Assets/Assets.php:21
+#: src/Blocks/ProductGrid/Renderer.php:127
+#: src/Blocks/ProductGrid/Renderer.php:375
+#, php-format
+msgid "Showing %d products"
+msgstr ""
+
+#: src/Assets/Assets.php:22
+#: src/Blocks/ProductGrid/Renderer.php:376
+msgid "Loading products…"
+msgstr ""
+
+#: src/Assets/Assets.php:23
+#: src/Blocks/ProductGrid/Renderer.php:377
+#: templates/states-error.php:13
+msgid "Couldn’t load products."
+msgstr ""
+
+#: src/Assets/Assets.php:24
+#: src/Blocks/ProductGrid/Renderer.php:378
+#: templates/states-error.php:15
+msgid "Retry"
+msgstr ""
+
+#: src/Assets/Assets.php:25
+#: src/Blocks/ProductGrid/Renderer.php:379
+#: templates/states-empty.php:13
+msgid "No products found."
+msgstr ""
+
+#: src/Assets/Assets.php:26
+#: src/Blocks/ProductGrid/Renderer.php:380
+msgid "Added to cart"
+msgstr ""
+
+#: src/Assets/Assets.php:27
+msgid "Could not add to cart."
+msgstr ""
+
+#: src/Assets/Assets.php:28
+#: src/Blocks/ProductGrid/Renderer.php:381
+#: templates/pagination-load-more.php:38
+msgid "You’ve reached the end."
+msgstr ""
+
+#: src/Blocks/ProductGrid/Patterns.php:14
+msgid "Clean Product Grid"
+msgstr ""
+
+#: src/Blocks/ProductGrid/Patterns.php:15
+msgid "A clean product grid showing your latest products."
+msgstr ""
+
+#: src/Blocks/ProductGrid/Patterns.php:25
+msgid "Sale Products Grid"
+msgstr ""
+
+#: src/Blocks/ProductGrid/Patterns.php:26
+msgid "A product grid highlighting items on sale."
+msgstr ""
+
+#: src/Blocks/ProductGrid/Patterns.php:36
+msgid "Featured Products List"
+msgstr ""
+
+#: src/Blocks/ProductGrid/Patterns.php:37
+msgid "A list layout showcasing featured products."
+msgstr ""
+
+#: src/Blocks/ProductGrid/Renderer.php:393
+msgid "Layout view"
+msgstr ""
+
+#: src/Blocks/ProductGrid/Renderer.php:396
+msgid "Grid view"
+msgstr ""
+
+#: src/Blocks/ProductGrid/Renderer.php:400
+msgid "List view"
+msgstr ""
+
+#: src/Rest/ProductsController.php:169
+msgid "Which product set to show."
+msgstr ""
+
+#: src/Rest/ProductsController.php:176
+msgid "Current page of the collection."
+msgstr ""
+
+#: src/Rest/ProductsController.php:183
+msgid "Maximum number of products per page."
+msgstr ""
+
+#: src/Rest/ProductsController.php:191
+msgid "Limit to product category term IDs."
+msgstr ""
+
+#: src/Rest/ProductsController.php:198
+msgid "Limit to product tag term IDs."
+msgstr ""
+
+#: src/Rest/ProductsController.php:205
+msgid "Limit to specific product IDs."
+msgstr ""
+
+#: src/Rest/ProductsController.php:212
+msgid "Exclude specific product IDs."
+msgstr ""
+
+#: src/Rest/ProductsController.php:219
+msgid "Sort collection by attribute."
+msgstr ""
+
+#: src/Rest/ProductsController.php:226
+msgid "Sort order."
+msgstr ""
+
+#: src/Rest/ProductsController.php:233
+msgid "Limit to products on sale."
+msgstr ""
+
+#: src/Rest/ProductsController.php:239
+msgid "Keyword search."
+msgstr ""
+
+#: src/Rest/ProductsController.php:245
+msgid "Minimum price."
+msgstr ""
+
+#: src/Rest/ProductsController.php:252
+msgid "Maximum price."
+msgstr ""
+
+#: src/Rest/ProductsController.php:259
+msgid "Limit to in-stock products."
+msgstr ""
+
+#: src/Rest/ProductsController.php:265
+msgid "Card layout used to render HTML."
+msgstr ""
+
+#: src/Rest/ProductsController.php:272
+msgid "Display toggles for card markup."
+msgstr ""
+
+#: src/Rest/ProductsController.php:277
+msgid "Badge settings for card markup."
+msgstr ""
+
+#: src/Rest/ProductsController.php:282
+msgid "Style settings (unused in card HTML, echoed for clients)."
+msgstr ""
+
+#: src/Rest/ProductsController.php:287
+msgid "Hover settings for card markup."
+msgstr ""
+
+#: src/Rest/ProductsController.php:314
+msgid "Rendered card HTML for this page."
+msgstr ""
+
+#: src/Rest/ProductsController.php:320
+msgid "Total matching products."
+msgstr ""
+
+#: src/Rest/ProductsController.php:326
+msgid "Total pages."
+msgstr ""
+
+#: src/Rest/ProductsController.php:332
+msgid "Current page."
+msgstr ""
+
+#: templates/filters-bar.php:18
+msgid "Product filters"
+msgstr ""
+
+#: templates/filters-bar.php:21
+msgid "Category"
+msgstr ""
+
+#: templates/filters-bar.php:23
+msgid "All categories"
+msgstr ""
+
+#: templates/filters-bar.php:33
+msgid "Tag"
+msgstr ""
+
+#: templates/filters-bar.php:35
+msgid "All tags"
+msgstr ""
+
+#: templates/filters-bar.php:44
+msgid "Min price"
+msgstr ""
+
+#: templates/filters-bar.php:49
+msgid "Max price"
+msgstr ""
+
+#: templates/filters-bar.php:56
+msgid "On sale only"
+msgstr ""
+
+#: templates/filters-bar.php:61
+msgid "Search"
+msgstr ""
+
+#: templates/filters-bar.php:62
+msgid "Search products…"
+msgstr ""
+
+#: templates/pagination-load-more.php:35
+msgid "Load more"
+msgstr ""
+
+#: templates/pagination-numbers.php:39
+msgid "Product grid pagination"
+msgstr ""
+
+#: templates/pagination-numbers.php:45
+msgid "Previous page"
+msgstr ""
+
+#: templates/pagination-numbers.php:69
+msgid "Next page"
+msgstr ""
+
+#: templates/product-card-list.php:73
+#: templates/product-card.php:90
+msgid "Sale"
+msgstr ""
+
+#: templates/product-card-list.php:76
+#: templates/product-card.php:93
+msgid "New"
+msgstr ""
+
+#: templates/product-card.php:167
+msgid "Quick View — available in a future release"
+msgstr ""
+
+#: templates/product-card.php:168
+msgid "Quick view (coming soon)"
+msgstr ""
+
+#: templates/product-card.php:173
+msgid "Wishlist — available in a future release"
+msgstr ""
+
+#: templates/product-card.php:174
+msgid "Add to wishlist (coming soon)"
+msgstr ""
+
+#: templates/product-card.php:179
+msgid "Compare — available in a future release"
+msgstr ""
+
+#: templates/product-card.php:180
+msgid "Compare (coming soon)"
+msgstr ""
+
+#: src/product-grid/block.json
+msgctxt "block title"
+msgid "Product Grid"
+msgstr ""
+
+#: src/product-grid/block.json
+msgctxt "block description"
+msgid "A highly configurable product grid with live filtering, pagination, and AJAX add-to-cart."
+msgstr ""
+
+#: src/product-grid/block.json
+msgctxt "block keyword"
+msgid "products"
+msgstr ""
+
+#: src/product-grid/block.json
+msgctxt "block keyword"
+msgid "shop"
+msgstr ""
+
+#: src/product-grid/block.json
+msgctxt "block keyword"
+msgid "grid"
+msgstr ""
+
+#: src/product-grid/block.json
+msgctxt "block keyword"
+msgid "woocommerce"
+msgstr ""

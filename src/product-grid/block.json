@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "commerce-blocks/product-grid",
+  "title": "Product Grid",
+  "category": "commerce-blocks",
+  "icon": "store",
+  "description": "A highly configurable product grid with live filtering, pagination, and AJAX add-to-cart.",
+  "keywords": ["products", "shop", "grid", "woocommerce"],
+  "supports": {
+    "html": false,
+    "align": ["wide", "full"],
+    "spacing": {
+      "margin": true,
+      "padding": true
+    }
+  },
+  "textDomain": "commerce-blocks",
+  "editorScript": "file:./index.tsx",
+  "editorStyle": "file:./index.css",
+  "viewScriptModule": "file:./view.ts",
+  "style": "file:./style-index.css",
+  "attributes": {
+    "queryType": { "type": "string", "default": "recent" },
+    "number": { "type": "number", "default": 12 },
+    "categories": { "type": "array", "default": [] },
+    "tags": { "type": "array", "default": [] },
+    "include": { "type": "array", "default": [] },
+    "exclude": { "type": "array", "default": [] },
+    "orderBy": { "type": "string", "default": "date" },
+    "order": { "type": "string", "default": "DESC" },
+    "excludeOutOfStock": { "type": "boolean", "default": false },
+    "excludeNoImage": { "type": "boolean", "default": false },
+    "layout": { "type": "string", "default": "grid" },
+    "enableViewSwitcher": { "type": "boolean", "default": true },
+    "columns": { "type": "object", "default": { "desktop": 4, "tablet": 2, "mobile": 1 } },
+    "gap": { "type": "number", "default": 24 },
+    "preset": { "type": "string", "default": "classic" },
+    "display": { "type": "object", "default": { "image": true, "title": true, "price": true, "rating": true, "categories": false, "description": false, "descriptionLength": 15, "secondaryImageHover": false, "imageResolution": "woocommerce_thumbnail", "addToCart": true, "quickView": false, "wishlist": false, "compare": false } },
+    "badges": { "type": "object", "default": { "showBadge": true, "saleBadge": true, "saleBadgeText": "Sale", "newBadge": false, "newBadgeText": "New", "newBadgeDays": 30, "badgePosition": "top-left", "badgeStyle": "solid" } },
+    "hover": { "type": "object", "default": { "card": "lift", "image": "zoom", "quickActions": true } },
+    "pagination": { "type": "object", "default": { "enable": true, "type": "numbers" } },
+    "style": { "type": "object", "default": {} },
+    "enableUrlState": { "type": "boolean", "default": true }
+  }
+}

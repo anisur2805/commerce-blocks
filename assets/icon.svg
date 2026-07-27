@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Commerce Blocks">
+  <rect width="256" height="256" rx="48" fill="#0073aa"/>
+  <g fill="#ffffff">
+    <rect x="48" y="48" width="72" height="72" rx="12"/>
+    <rect x="136" y="48" width="72" height="72" rx="12"/>
+    <rect x="48" y="136" width="72" height="72" rx="12"/>
+    <rect x="136" y="136" width="72" height="72" rx="12" opacity="0.55"/>
+  </g>
+  <path d="M150 172h44M172 150v44" stroke="#0073aa" stroke-width="10" stroke-linecap="round"/>
+</svg>

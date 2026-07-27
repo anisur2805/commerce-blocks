@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<ruleset name="Commerce Blocks">
+	<description>WordPress Coding Standards for Commerce Blocks.</description>
+
+	<file>./src</file>
+	<file>./commerce-blocks.php</file>
+	<file>./uninstall.php</file>
+	<file>./templates</file>
+
+	<arg value="sp"/>
+	<arg name="basepath" value="."/>
+	<arg name="extensions" value="php"/>
+	<arg name="parallel" value="8"/>
+
+	<config name="testVersion" value="7.4-"/>
+	<config name="minimum_wp_version" value="6.5"/>
+
+	<rule ref="WordPress-Core">
+		<exclude name="WordPress.Files.FileName.InvalidClassFileName"/>
+		<exclude name="WordPress.Files.FileName.NotHyphenatedLowercase"/>
+	</rule>
+	<rule ref="WordPress-Docs"/>
+	<rule ref="WordPress-Extra"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="commerce-blocks"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="commerce_blocks"/>
+				<element value="cb"/>
+				<element value="CommerceBlocks"/>
+			</property>
+		</properties>
+	</rule>
+</ruleset>

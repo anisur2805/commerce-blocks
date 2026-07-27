@@ -1,0 +1,26 @@
+// Editor-only styles for the Product Grid block.
+
+.cb-editor-color-control {
+	.components-base-control__field {
+		margin-bottom: 8px;
+	}
+}
+
+.cb-editor-panel-heading {
+	margin: 16px 0 4px;
+	font-weight: 600;
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: #757575;
+}
+
+// Keep the SSR preview from leaking interactive affordances in the editor.
+.editor-styles-wrapper .cb-product-grid {
+	.cb-view-switcher__button,
+	.cb-pagination__button,
+	.cb-load-more__button,
+	.cb-add-to-cart {
+		pointer-events: none;
+	}
+}

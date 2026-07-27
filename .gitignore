@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Build artifacts (committed for release via zip packaging, ignored in dev)
+build/
+*.zip
+
+# OS
+.DS_Store
+
+# Editors
+.idea/
+.vscode/
+*.swp
+
+# Logs
+*.log
+npm-debug.log*
+
+# Test artifacts
+.phpunit.result.cache
+.phpunit.cache/
+coverage/
+test-results/
+playwright-report/
+
+# Local env
+.env
+wp-cli.local.yml
+
+# Planning docs — not part of the shipped plugin
+commerce-blocks-prd*.md
+commerce-blocks-agent-tasks*.md
+commerce-blocks-*-2*.md
