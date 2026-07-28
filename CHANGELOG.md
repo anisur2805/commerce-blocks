@@ -3,6 +3,30 @@
 All notable changes to Commerce Blocks are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-07-28
+
+### Added
+- Quick View: opens a product panel in an accessible modal without leaving the grid. Focus is trapped while open, Escape closes, and focus returns to the button that opened it. Simple in-stock products can be added to the cart directly from the panel; variable, grouped and external products link out to the full product page, where their variation pickers live.
+- REST endpoint `GET /commerce-blocks/v1/products/<id>/quick-view` returning the server-rendered panel markup. Product visibility mirrors the catalogue rules, so Quick View cannot surface a product the grid itself would not show.
+- Theme-overridable `quick-view.php` template and a `commerce-blocks/quick_view_details` action for extending the panel.
+- `bin/build-dist.sh` (`npm run build:dist`) producing a distributable that excludes development tooling.
+
+### Changed
+- Quick View, Wishlist and Compare buttons are gated on their own display toggles instead of the Add to Cart toggle, which previously removed all three when Add to Cart was switched off.
+- List view renders the secondary hover image and the card action buttons, matching grid.
+- The block wrapper now goes through `get_block_wrapper_attributes()`, so `align`, spacing and Additional CSS class settings reach the front end.
+- Template variables renamed from the `$cb_` prefix to `$commerce_blocks_`. **Theme template overrides that reference the old names need updating.**
+
+### Fixed
+- Front-end runtime data (`window.commerceBlocksData`) was never printed, because it was attached with `wp_add_inline_script()` to a script *module* handle. Add-to-cart consequently failed with a 401.
+- Dashicons are enqueued when the card action buttons are enabled; they previously rendered as empty boxes for logged-out visitors.
+- Badges anchor to the product image in list view instead of the far edge of the row.
+- Attribute schema now validates enums and numeric bounds, so invalid values are rejected rather than producing dead CSS classes.
+- `uninstall.php` uses `delete_metadata()` instead of direct `$wpdb` queries.
+
+### Security
+- `include`/`exclude` product ID lists are capped at 100 entries, bounding the generated `IN` / `NOT IN` clauses.
+
 ## [1.0.0] - 2026-07-27
 
 ### Added

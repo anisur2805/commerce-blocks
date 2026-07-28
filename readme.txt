@@ -4,7 +4,7 @@ Tags: woocommerce, product-grid, gutenberg-blocks, storefront, ecommerce
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,11 +25,12 @@ The technical spine is server-side rendering (SSR) with the WordPress Interactiv
 * Pagination: numbered, load more, and infinite scroll
 * AJAX add-to-cart from the grid
 * Sale and new badges with configurable text and positioning
+* Quick View modal with add-to-cart for simple products
 * Curated style controls with CSS custom properties
 * Fully accessible (WCAG 2.1 AA target)
 * RTL-ready
 * Theme-overridable templates
-* Modular architecture for extending with Quick View, Wishlist, Compare, and more
+* Modular architecture for extending with Wishlist, Compare, and more
 * HPOS (High-Performance Order Storage) compatible
 
 == Installation ==
@@ -59,10 +60,24 @@ Yes. The plugin uses CSS custom properties for all themeable values, and templat
 
 == Changelog ==
 
+= 1.1.0 =
+* Added Quick View: view a product in an accessible modal without leaving the grid, with add-to-cart for simple products.
+* Added the `commerce-blocks/v1/products/<id>/quick-view` REST endpoint and an overridable `quick-view.php` template.
+* Fixed add-to-cart failing with a 401 because the front-end runtime data was never printed.
+* Fixed Quick View, Wishlist and Compare buttons disappearing when Add to Cart was switched off.
+* Fixed Dashicons not loading for logged-out visitors, which left the card action buttons blank.
+* List view now renders the secondary hover image and card action buttons, matching grid.
+* Block alignment, spacing and Additional CSS class settings now reach the front end.
+* Badges anchor to the product image in list view.
+* Template variables renamed from `$cb_` to `$commerce_blocks_`.
+
 = 1.0.0 =
 * Initial release: Product Grid/List block with query builder, live AJAX filtering, numbered/load-more/infinite-scroll pagination, AJAX add-to-cart, badges, curated style controls, starter patterns, and theme-overridable templates.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Adds Quick View and fixes add-to-cart returning 401. If your theme overrides Commerce Blocks templates, note that template variables are now prefixed `$commerce_blocks_` instead of `$cb_`.
 
 = 1.0.0 =
 Initial release of Commerce Blocks.

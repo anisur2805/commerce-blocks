@@ -169,8 +169,8 @@ $commerce_blocks_gallery_ids = $commerce_blocks_secondary_hover ? $commerce_bloc
 					?>
 
 					<?php if ( $commerce_blocks_show_quick_view ) : ?>
-						<button type="button" class="cb-card__action cb-card__action--quick-view" data-cb-module="quick-view" data-cb-placeholder="true" aria-disabled="true" title="<?php esc_attr_e( 'Quick View — available in a future release', 'commerce-blocks' ); ?>">
-							<span class="screen-reader-text"><?php esc_html_e( 'Quick view (coming soon)', 'commerce-blocks' ); ?></span>
+						<button type="button" class="cb-card__action cb-card__action--quick-view" data-cb-module="quick-view" data-product-id="<?php echo esc_attr( (string) $commerce_blocks_product->get_id() ); ?>" data-wp-on--click="actions.openQuickView" title="<?php esc_attr_e( 'Quick View', 'commerce-blocks' ); ?>">
+							<span class="screen-reader-text"><?php esc_html_e( 'Quick view', 'commerce-blocks' ); ?></span>
 							<span aria-hidden="true" class="dashicons dashicons-visibility"></span>
 						</button>
 					<?php endif; ?>

@@ -35,6 +35,8 @@ interface CbI18n {
 	empty: string;
 	added: string;
 	endOfResults: string;
+	quickViewOpened: string;
+	quickViewError: string;
 }
 
 interface CbData {
@@ -100,6 +102,12 @@ interface RuntimeState {
 	labelTimer?: ReturnType< typeof setTimeout >;
 	observer?: IntersectionObserver;
 	busy: boolean;
+	/** Element focus returns to when the Quick View dialog closes. */
+	quickViewOpener?: HTMLElement | null;
+	/** Aborts an in-flight Quick View fetch when the dialog is closed early. */
+	quickViewAbort?: AbortController;
+	/** Bound keydown handler, so it can be detached on close. */
+	quickViewKeydown?: ( event: KeyboardEvent ) => void;
 }
 
 const runtimes = new WeakMap< HTMLElement, RuntimeState >();
@@ -489,6 +497,77 @@ async function addToCartRequest( productId: number, retry = false ): Promise< Re
  * before hydration — and seeded from the SSR markup. Declaring them up front
  * is what makes them reactive; keys added to a store after hydration are not.
  */
+/* -------------------------------------------------------------------------
+ * Quick View
+ * ---------------------------------------------------------------------- */
+
+const FOCUSABLE =
+	'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function quickViewEls( root: HTMLElement ) {
+	const panel = root.querySelector< HTMLElement >( '[data-cb-quick-view]' );
+	return {
+		panel,
+		dialog: panel?.querySelector< HTMLElement >( '.cb-quick-view__dialog' ) || null,
+		body: panel?.querySelector< HTMLElement >( '[data-cb-quick-view-body]' ) || null,
+	};
+}
+
+/**
+ * Keep Tab inside the dialog and close on Escape.
+ *
+ * The dialog is a plain div rather than <dialog>, because showModal() puts it
+ * in the top layer where the block's own stacking context and CSS custom
+ * properties no longer apply predictably inside arbitrary themes.
+ */
+function trapFocus( dialog: HTMLElement, event: KeyboardEvent ): void {
+	if ( event.key !== 'Tab' ) return;
+
+	const focusable = Array.from( dialog.querySelectorAll< HTMLElement >( FOCUSABLE ) ).filter(
+		( el ) => el.offsetParent !== null || el === document.activeElement
+	);
+	if ( ! focusable.length ) {
+		event.preventDefault();
+		dialog.focus();
+		return;
+	}
+
+	const first = focusable[ 0 ];
+	const last = focusable[ focusable.length - 1 ];
+	const active = document.activeElement;
+
+	if ( event.shiftKey && ( active === first || active === dialog ) ) {
+		event.preventDefault();
+		last.focus();
+	} else if ( ! event.shiftKey && active === last ) {
+		event.preventDefault();
+		first.focus();
+	}
+}
+
+function closeQuickViewPanel( root: HTMLElement ): void {
+	const { panel, body } = quickViewEls( root );
+	const runtime = runtimeFor( root );
+	if ( ! panel || panel.hidden ) return;
+
+	runtime.quickViewAbort?.abort();
+	runtime.quickViewAbort = undefined;
+
+	if ( runtime.quickViewKeydown ) {
+		document.removeEventListener( 'keydown', runtime.quickViewKeydown );
+		runtime.quickViewKeydown = undefined;
+	}
+
+	panel.hidden = true;
+	root.classList.remove( 'cb-quick-view-open' );
+	document.body.classList.remove( 'cb-quick-view-lock' );
+	if ( body ) body.innerHTML = '';
+
+	// Return focus to the button that opened the dialog, per WAI-ARIA.
+	runtime.quickViewOpener?.focus();
+	runtime.quickViewOpener = null;
+}
+
 function firstRoot(): HTMLElement | null {
 	return document.querySelector< HTMLElement >( '.cb-product-grid' );
 }
@@ -588,6 +667,74 @@ const productGridStore = store( 'commerce-blocks', {
 			ensureContext( ctx, root );
 			state.hasError = false;
 			void refreshGrid( ctx, root, ctx.page, false, 'grid' );
+		},
+
+		async openQuickView() {
+			const { ref } = getElement();
+			const button = ref as HTMLButtonElement;
+			const productId = parseInt( button.dataset.productId || '0', 10 );
+			const root = rootOf( button );
+			if ( ! root || ! productId ) return;
+
+			const { panel, dialog, body } = quickViewEls( root );
+			if ( ! panel || ! dialog || ! body ) return;
+
+			const runtime = runtimeFor( root );
+			runtime.quickViewAbort?.abort();
+			const controller = new AbortController();
+			runtime.quickViewAbort = controller;
+			runtime.quickViewOpener = button;
+
+			panel.hidden = false;
+			root.classList.add( 'cb-quick-view-open' );
+			// Stop the page behind the dialog scrolling under the pointer.
+			document.body.classList.add( 'cb-quick-view-lock' );
+			body.innerHTML = `<p class="cb-quick-view__loading">${ i18n( 'loading' ) }</p>`;
+			dialog.focus();
+
+			const keydown = ( event: KeyboardEvent ) => {
+				if ( event.key === 'Escape' ) {
+					event.preventDefault();
+					closeQuickViewPanel( root );
+					return;
+				}
+				trapFocus( dialog, event );
+			};
+			runtime.quickViewKeydown = keydown;
+			document.addEventListener( 'keydown', keydown );
+
+			try {
+				const response = await fetch(
+					`${ endpoints.rest }/${ productId }/quick-view`,
+					{ signal: controller.signal, headers: { Accept: 'application/json' } }
+				);
+				if ( ! response.ok ) {
+					throw new Error( `HTTP ${ response.status }` );
+				}
+				const data = ( await response.json() ) as { html?: string };
+				if ( controller.signal.aborted ) return;
+
+				// First-party markup: rendered by our own REST endpoint through the
+				// same escaped WooCommerce templates the grid uses.
+				body.innerHTML = data.html || '';
+				state.announcement = i18n( 'quickViewOpened' );
+
+				// Focus the first control in the freshly injected panel so keyboard
+				// users land somewhere useful rather than on the bare dialog.
+				const target = body.querySelector< HTMLElement >( FOCUSABLE );
+				( target || dialog ).focus();
+			} catch ( error ) {
+				if ( ( error as Error )?.name === 'AbortError' ) return;
+				body.innerHTML = `<p class="cb-quick-view__error" role="alert">${ i18n( 'quickViewError' ) }</p>`;
+				state.announcement = i18n( 'quickViewError' );
+			}
+		},
+
+		closeQuickView() {
+			const { ref } = getElement();
+			const root = rootOf( ref as HTMLElement );
+			if ( ! root ) return;
+			closeQuickViewPanel( root );
 		},
 
 		async addToCart() {

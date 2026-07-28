@@ -1465,3 +1465,203 @@
 		animation-iteration-count: infinite !important;
 	}
 }
+
+// ---------------------------------------------------------------------------
+// Quick View
+// ---------------------------------------------------------------------------
+//
+// The dialog is a plain element rather than <dialog> + showModal(): the top
+// layer escapes the block's stacking context, and with it the `--cb-*` custom
+// properties an author has set on the wrapper. Positioning it here keeps the
+// panel inheriting the same design tokens as the cards it opened from.
+
+.cb-quick-view {
+	position: fixed;
+	inset: 0;
+	// Above sticky theme headers, below WP's own admin bar (99999).
+	z-index: 9999;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: var(--cb-space-lg);
+}
+
+.cb-quick-view[hidden] {
+	display: none;
+}
+
+.cb-quick-view__backdrop {
+	position: absolute;
+	inset: 0;
+	background: rgba(9, 9, 11, 0.55);
+	animation: cb-quick-view-fade var(--cb-duration-base) var(--cb-ease-out);
+}
+
+.cb-quick-view__dialog {
+	position: relative;
+	width: min(920px, 100%);
+	max-height: min(88vh, 720px);
+	overflow-y: auto;
+	background: var(--cb-card-bg);
+	border-radius: var(--cb-card-radius);
+	box-shadow: 0 24px 64px rgba(9, 9, 11, 0.28);
+	padding: var(--cb-space-xl);
+	animation: cb-quick-view-rise var(--cb-duration-base) var(--cb-ease-out);
+}
+
+.cb-quick-view__dialog:focus {
+	outline: none;
+}
+
+.cb-quick-view__dialog:focus-visible {
+	outline: 2px solid var(--cb-title-hover-color);
+	outline-offset: 2px;
+}
+
+.cb-quick-view__close {
+	position: absolute;
+	top: var(--cb-space-sm);
+	right: var(--cb-space-sm);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--cb-subtle-bg);
+	color: inherit;
+	font-size: 1.5rem;
+	line-height: 1;
+	cursor: pointer;
+	transition: background var(--cb-duration-base) var(--cb-ease-standard);
+}
+
+.cb-quick-view__close:hover,
+.cb-quick-view__close:focus-visible {
+	background: var(--cb-card-border-color);
+}
+
+.cb-quick-view__layout {
+	display: grid;
+	// Single column until there is room for image and copy side by side.
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--cb-space-lg);
+}
+
+@media (min-width: 700px) {
+
+	.cb-quick-view__layout {
+		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+		align-items: start;
+	}
+}
+
+.cb-quick-view__image {
+	width: 100%;
+	height: auto;
+	border-radius: var(--cb-image-radius);
+}
+
+.cb-quick-view__thumbs {
+	display: flex;
+	gap: var(--cb-space-xs);
+	margin: var(--cb-space-sm) 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cb-quick-view__thumb img {
+	width: 64px;
+	height: 64px;
+	object-fit: cover;
+	border-radius: var(--cb-image-radius);
+}
+
+.cb-quick-view__title {
+	margin: 0 0 var(--cb-space-xs);
+	// Leaves room for the close button at narrow widths.
+	padding-right: 44px;
+	font-size: 1.5rem;
+	line-height: 1.25;
+	color: var(--cb-title-color);
+}
+
+.cb-quick-view__price {
+	margin-bottom: var(--cb-space-sm);
+	font-size: 1.25rem;
+	color: var(--cb-price-color);
+}
+
+.cb-quick-view__description {
+	margin-bottom: var(--cb-space-md);
+	line-height: 1.6;
+}
+
+.cb-quick-view__meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-space-sm);
+	margin-bottom: var(--cb-space-md);
+	font-size: 0.8125rem;
+	opacity: 0.85;
+}
+
+.cb-quick-view__stock.is-in-stock {
+	color: var(--cb-success-color);
+}
+
+.cb-quick-view__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--cb-space-md);
+}
+
+.cb-quick-view__permalink {
+	text-decoration: underline;
+}
+
+.cb-quick-view__loading,
+.cb-quick-view__error {
+	margin: 0;
+	padding: var(--cb-space-xl) 0;
+	text-align: center;
+}
+
+// Set on <body> while the dialog is open so the page behind cannot scroll.
+.cb-quick-view-lock {
+	overflow: hidden;
+}
+
+@keyframes cb-quick-view-fade {
+
+	from {
+		opacity: 0;
+	}
+
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes cb-quick-view-rise {
+
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+	.cb-quick-view__backdrop,
+	.cb-quick-view__dialog {
+		animation: none;
+	}
+}

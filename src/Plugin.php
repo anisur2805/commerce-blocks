@@ -8,6 +8,7 @@ use CommerceBlocks\Blocks\ProductGrid\Block;
 use CommerceBlocks\Blocks\ProductGrid\Patterns;
 use CommerceBlocks\Modules\ModuleRegistry;
 use CommerceBlocks\Rest\ProductsController;
+use CommerceBlocks\Rest\QuickViewController;
 
 class Plugin {
 	private static ?self $instance = null;
@@ -72,6 +73,7 @@ class Plugin {
 
 	public function on_rest_api_init(): void {
 		( new ProductsController() )->register_routes();
+		( new QuickViewController() )->register_routes();
 	}
 
 	public function on_before_woocommerce_init(): void {

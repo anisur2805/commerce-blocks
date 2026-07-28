@@ -167,9 +167,36 @@ class Renderer {
 			$output .= '</div>';
 		}
 
+		// Quick View modal shell — one per block, populated on demand.
+		if ( ! empty( $attributes['display']['quickView'] ) ) {
+			$output .= self::render_quick_view_shell();
+		}
+
 		$output .= '</div>';
 
 		self::register_interactivity_state();
+
+		return $output;
+	}
+
+	/**
+	 * Empty Quick View dialog, rendered once per block.
+	 *
+	 * The panel body arrives from the REST endpoint on first open, so the shell
+	 * ships no product markup. `hidden` keeps it out of the accessibility tree
+	 * until opened; the heading id matches the `<h2>` the panel template emits.
+	 */
+	private static function render_quick_view_shell(): string {
+		$output  = '<div class="cb-quick-view" data-cb-quick-view hidden>';
+		$output .= '<div class="cb-quick-view__backdrop" data-wp-on--click="actions.closeQuickView"></div>';
+		$output .= '<div class="cb-quick-view__dialog" role="dialog" aria-modal="true" aria-labelledby="cb-quick-view-title" tabindex="-1">';
+		$output .= '<button type="button" class="cb-quick-view__close" data-wp-on--click="actions.closeQuickView">';
+		$output .= '<span class="screen-reader-text">' . esc_html__( 'Close Quick View', 'commerce-blocks' ) . '</span>';
+		$output .= '<span aria-hidden="true">&times;</span>';
+		$output .= '</button>';
+		$output .= '<div class="cb-quick-view__body" data-cb-quick-view-body aria-live="polite"></div>';
+		$output .= '</div>';
+		$output .= '</div>';
 
 		return $output;
 	}
@@ -421,6 +448,8 @@ class Renderer {
 					'empty'           => __( 'No products found.', 'commerce-blocks' ),
 					'added'           => __( 'Added to cart', 'commerce-blocks' ),
 					'endOfResults'    => __( 'You’ve reached the end.', 'commerce-blocks' ),
+					'quickViewOpened' => __( 'Quick view opened.', 'commerce-blocks' ),
+					'quickViewError'  => __( 'Couldn’t load this product.', 'commerce-blocks' ),
 				),
 			)
 		);
