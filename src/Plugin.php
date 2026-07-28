@@ -30,8 +30,10 @@ class Plugin {
 	}
 
 	public function on_init(): void {
-		load_plugin_textdomain( 'commerce-blocks', false, dirname( plugin_basename( COMMERCE_BLOCKS_FILE ) ) . '/languages' );
-
+		// No load_plugin_textdomain() call: discouraged since WP 4.6. Core loads
+		// translations just-in-time from the "Text Domain" / "Domain Path" plugin
+		// headers and from WP_LANG_DIR/plugins, which covers both WordPress.org
+		// language packs and any locally bundled .mo files under /languages.
 		Block::register();
 		Patterns::register();
 

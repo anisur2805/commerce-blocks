@@ -10,6 +10,9 @@ CLAUDE.md
 build/
 *.zip
 
+# Distributable tree produced by bin/build-dist.sh
+dist/
+
 # OS
 .DS_Store
 

@@ -100,6 +100,7 @@ register_activation_hook(
 	function () {
 		if ( ! commerce_blocks_requirements_met() ) {
 			deactivate_plugins( plugin_basename( __FILE__ ) );
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only presence check on the activation redirect flag. No request value is read, sanitized or persisted; unsetting it only suppresses core's "Plugin activated" notice after we self-deactivate. The activation request itself is already nonce- and capability-checked by wp-admin/plugins.php before this hook fires.
 			if ( isset( $_GET['activate'] ) ) {
 				unset( $_GET['activate'] );
 			}

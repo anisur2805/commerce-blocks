@@ -21,29 +21,41 @@
   "viewScriptModule": "file:./view.ts",
   "style": "file:./style-index.css",
   "attributes": {
-    "queryType": { "type": "string", "default": "recent" },
-    "number": { "type": "number", "default": 12 },
+    "queryType": {
+      "type": "string",
+      "default": "recent",
+      "enum": ["all", "recent", "featured", "on_sale", "best_selling", "top_rated", "recently_viewed", "manual"]
+    },
+    "number": { "type": "number", "default": 12, "minimum": 1, "maximum": 48 },
     "categories": { "type": "array", "default": [], "items": { "type": "number" } },
     "tags": { "type": "array", "default": [], "items": { "type": "number" } },
     "include": { "type": "array", "default": [], "items": { "type": "number" } },
     "exclude": { "type": "array", "default": [], "items": { "type": "number" } },
-    "orderBy": { "type": "string", "default": "date" },
-    "order": { "type": "string", "default": "DESC" },
+    "orderBy": {
+      "type": "string",
+      "default": "date",
+      "enum": ["date", "title", "price", "popularity", "rating", "menu_order", "rand"]
+    },
+    "order": { "type": "string", "default": "DESC", "enum": ["ASC", "DESC"] },
     "excludeOutOfStock": { "type": "boolean", "default": false },
     "excludeNoImage": { "type": "boolean", "default": false },
-    "layout": { "type": "string", "default": "grid" },
+    "layout": { "type": "string", "default": "grid", "enum": ["grid", "list"] },
     "enableViewSwitcher": { "type": "boolean", "default": true },
     "columns": {
       "type": "object",
       "default": { "desktop": 4, "tablet": 2, "mobile": 1 },
       "properties": {
-        "desktop": { "type": "integer" },
-        "tablet": { "type": "integer" },
-        "mobile": { "type": "integer" }
+        "desktop": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "tablet": { "type": "integer", "minimum": 1, "maximum": 6 },
+        "mobile": { "type": "integer", "minimum": 1, "maximum": 4 }
       }
     },
-    "gap": { "type": "number", "default": 24 },
-    "preset": { "type": "string", "default": "classic" },
+    "gap": { "type": "number", "default": 24, "minimum": 0, "maximum": 120 },
+    "preset": {
+      "type": "string",
+      "default": "classic",
+      "enum": ["classic", "overlay", "minimal"]
+    },
     "display": {
       "type": "object",
       "default": { "image": true, "title": true, "price": true, "rating": true, "categories": false, "description": false, "descriptionLength": 15, "secondaryImageHover": false, "imageResolution": "woocommerce_thumbnail", "addToCart": true, "quickView": false, "wishlist": false, "compare": false },
@@ -54,9 +66,12 @@
         "rating": { "type": "boolean" },
         "categories": { "type": "boolean" },
         "description": { "type": "boolean" },
-        "descriptionLength": { "type": "integer" },
+        "descriptionLength": { "type": "integer", "minimum": 1, "maximum": 100 },
         "secondaryImageHover": { "type": "boolean" },
-        "imageResolution": { "type": "string" },
+        "imageResolution": {
+          "type": "string",
+          "enum": ["woocommerce_thumbnail", "woocommerce_single", "medium", "large", "full"]
+        },
         "addToCart": { "type": "boolean" },
         "quickView": { "type": "boolean" },
         "wishlist": { "type": "boolean" },
@@ -72,17 +87,23 @@
         "saleBadgeText": { "type": "string" },
         "newBadge": { "type": "boolean" },
         "newBadgeText": { "type": "string" },
-        "newBadgeDays": { "type": "integer" },
-        "badgePosition": { "type": "string" },
-        "badgeStyle": { "type": "string" }
+        "newBadgeDays": { "type": "integer", "minimum": 1, "maximum": 365 },
+        "badgePosition": {
+          "type": "string",
+          "enum": ["top-left", "top-right"]
+        },
+        "badgeStyle": {
+          "type": "string",
+          "enum": ["solid", "outline", "gradient"]
+        }
       }
     },
     "hover": {
       "type": "object",
       "default": { "card": "lift", "image": "zoom", "quickActions": true },
       "properties": {
-        "card": { "type": "string" },
-        "image": { "type": "string" },
+        "card": { "type": "string", "enum": ["none", "lift", "zoom"] },
+        "image": { "type": "string", "enum": ["none", "zoom", "fade-to-secondary"] },
         "quickActions": { "type": "boolean" }
       }
     },
@@ -91,7 +112,10 @@
       "default": { "enable": true, "type": "numbers" },
       "properties": {
         "enable": { "type": "boolean" },
-        "type": { "type": "string" }
+        "type": {
+          "type": "string",
+          "enum": ["numbers", "load_more", "infinite_scroll"]
+        }
       }
     },
     "style": {

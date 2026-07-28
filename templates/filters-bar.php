@@ -4,37 +4,37 @@
  *
  * Override in your theme: yourtheme/commerce-blocks/filters-bar.php
  *
- * @var \WP_Term[] $cb_categories Product categories.
- * @var \WP_Term[] $cb_tags       Product tags.
+ * @var \WP_Term[] $commerce_blocks_categories Product categories.
+ * @var \WP_Term[] $commerce_blocks_tags       Product tags.
  *
  * @package CommerceBlocks
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$cb_categories = isset( $cb_categories ) && is_array( $cb_categories ) ? $cb_categories : array();
-$cb_tags       = isset( $cb_tags ) && is_array( $cb_tags ) ? $cb_tags : array();
+$commerce_blocks_categories = isset( $commerce_blocks_categories ) && is_array( $commerce_blocks_categories ) ? $commerce_blocks_categories : array();
+$commerce_blocks_tags       = isset( $commerce_blocks_tags ) && is_array( $commerce_blocks_tags ) ? $commerce_blocks_tags : array();
 ?>
 <div class="cb-filters-bar" role="search" aria-label="<?php esc_attr_e( 'Product filters', 'commerce-blocks' ); ?>">
-	<?php if ( ! empty( $cb_categories ) ) : ?>
+	<?php if ( ! empty( $commerce_blocks_categories ) ) : ?>
 		<div class="cb-filters-bar__field">
 			<label for="cb-filter-category"><?php esc_html_e( 'Category', 'commerce-blocks' ); ?></label>
 			<select id="cb-filter-category" name="category" data-wp-on--change="actions.onFilterChange">
 				<option value=""><?php esc_html_e( 'All categories', 'commerce-blocks' ); ?></option>
-				<?php foreach ( $cb_categories as $cb_category ) : ?>
-					<option value="<?php echo esc_attr( (string) $cb_category->term_id ); ?>"><?php echo esc_html( $cb_category->name ); ?></option>
+				<?php foreach ( $commerce_blocks_categories as $commerce_blocks_category ) : ?>
+					<option value="<?php echo esc_attr( (string) $commerce_blocks_category->term_id ); ?>"><?php echo esc_html( $commerce_blocks_category->name ); ?></option>
 				<?php endforeach; ?>
 			</select>
 		</div>
 	<?php endif; ?>
 
-	<?php if ( ! empty( $cb_tags ) ) : ?>
+	<?php if ( ! empty( $commerce_blocks_tags ) ) : ?>
 		<div class="cb-filters-bar__field">
 			<label for="cb-filter-tag"><?php esc_html_e( 'Tag', 'commerce-blocks' ); ?></label>
 			<select id="cb-filter-tag" name="tag" data-wp-on--change="actions.onFilterChange">
 				<option value=""><?php esc_html_e( 'All tags', 'commerce-blocks' ); ?></option>
-				<?php foreach ( $cb_tags as $cb_tag ) : ?>
-					<option value="<?php echo esc_attr( (string) $cb_tag->term_id ); ?>"><?php echo esc_html( $cb_tag->name ); ?></option>
+				<?php foreach ( $commerce_blocks_tags as $commerce_blocks_tag ) : ?>
+					<option value="<?php echo esc_attr( (string) $commerce_blocks_tag->term_id ); ?>"><?php echo esc_html( $commerce_blocks_tag->name ); ?></option>
 				<?php endforeach; ?>
 			</select>
 		</div>

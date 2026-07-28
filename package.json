@@ -6,6 +6,7 @@
   "scripts": {
     "start": "wp-scripts start --experimental-modules",
     "build": "wp-scripts build --experimental-modules",
+    "build:dist": "npm run build && ./bin/build-dist.sh",
     "lint-js": "eslint src --ext .ts,.tsx",
     "lint-js-fix": "eslint src --ext .ts,.tsx --fix",
     "lint-style": "stylelint \"src/**/*.scss\"",

@@ -331,6 +331,19 @@
 	align-items: flex-end;
 }
 
+// List view overrides both corner rules above (equal specificity, so this must
+// stay after them). Badges anchor to `.cb-card__inner`, which in a row is the
+// full-width card rather than the image. `right` therefore parked a top-right
+// badge at the far edge of the row, detached from the product image sitting in
+// the 88–200px media column. That column is too narrow for a left/right
+// distinction to read anyway, so both positions resolve to the image's leading
+// corner.
+.cb-layout-list .cb-card__badges {
+	right: auto;
+	left: var(--cb-badge-inset);
+	align-items: flex-start;
+}
+
 // These presets render a padding-less card, so the badge inset collapses to
 // the plain gutter.
 .cb-preset-overlay .cb-card__badges,

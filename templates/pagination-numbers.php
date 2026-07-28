@@ -4,53 +4,53 @@
  *
  * Override in your theme: yourtheme/commerce-blocks/pagination-numbers.php
  *
- * @var int $cb_current_page Current page (1-based).
- * @var int $cb_max_pages    Total pages.
+ * @var int $commerce_blocks_current_page Current page (1-based).
+ * @var int $commerce_blocks_max_pages    Total pages.
  *
  * @package CommerceBlocks
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$cb_current_page = isset( $cb_current_page ) ? max( 1, absint( $cb_current_page ) ) : 1;
-$cb_max_pages    = isset( $cb_max_pages ) ? absint( $cb_max_pages ) : 1;
+$commerce_blocks_current_page = isset( $commerce_blocks_current_page ) ? max( 1, absint( $commerce_blocks_current_page ) ) : 1;
+$commerce_blocks_max_pages    = isset( $commerce_blocks_max_pages ) ? absint( $commerce_blocks_max_pages ) : 1;
 
-if ( $cb_max_pages <= 1 ) {
+if ( $commerce_blocks_max_pages <= 1 ) {
 	return;
 }
 
-$cb_page_items = \CommerceBlocks\Support\Pagination::page_items( $cb_current_page, $cb_max_pages );
+$commerce_blocks_page_items = \CommerceBlocks\Support\Pagination::page_items( $commerce_blocks_current_page, $commerce_blocks_max_pages );
 ?>
 <nav class="cb-pagination cb-pagination--numbers" aria-label="<?php esc_attr_e( 'Product grid pagination', 'commerce-blocks' ); ?>">
 	<ul class="cb-pagination__list">
-		<?php if ( $cb_current_page > 1 ) : ?>
+		<?php if ( $commerce_blocks_current_page > 1 ) : ?>
 			<li>
-				<button type="button" class="cb-pagination__button cb-pagination__button--prev" data-page="<?php echo esc_attr( (string) ( $cb_current_page - 1 ) ); ?>" data-wp-on--click="actions.goToPage">
+				<button type="button" class="cb-pagination__button cb-pagination__button--prev" data-page="<?php echo esc_attr( (string) ( $commerce_blocks_current_page - 1 ) ); ?>" data-wp-on--click="actions.goToPage">
 					<span aria-hidden="true">&laquo;</span>
 					<span class="screen-reader-text"><?php esc_html_e( 'Previous page', 'commerce-blocks' ); ?></span>
 				</button>
 			</li>
 		<?php endif; ?>
 
-		<?php foreach ( $cb_page_items as $cb_item ) : ?>
-			<?php if ( 'dots' === $cb_item ) : ?>
+		<?php foreach ( $commerce_blocks_page_items as $commerce_blocks_item ) : ?>
+			<?php if ( 'dots' === $commerce_blocks_item ) : ?>
 				<li aria-hidden="true"><span class="cb-pagination__dots">&hellip;</span></li>
-			<?php elseif ( (int) $cb_item === $cb_current_page ) : ?>
+			<?php elseif ( (int) $commerce_blocks_item === $commerce_blocks_current_page ) : ?>
 				<li>
-					<span class="cb-pagination__current" aria-current="page"><?php echo esc_html( (string) $cb_item ); ?></span>
+					<span class="cb-pagination__current" aria-current="page"><?php echo esc_html( (string) $commerce_blocks_item ); ?></span>
 				</li>
 			<?php else : ?>
 				<li>
-					<button type="button" class="cb-pagination__button" data-page="<?php echo esc_attr( (string) $cb_item ); ?>" data-wp-on--click="actions.goToPage">
-						<?php echo esc_html( (string) $cb_item ); ?>
+					<button type="button" class="cb-pagination__button" data-page="<?php echo esc_attr( (string) $commerce_blocks_item ); ?>" data-wp-on--click="actions.goToPage">
+						<?php echo esc_html( (string) $commerce_blocks_item ); ?>
 					</button>
 				</li>
 			<?php endif; ?>
 		<?php endforeach; ?>
 
-		<?php if ( $cb_current_page < $cb_max_pages ) : ?>
+		<?php if ( $commerce_blocks_current_page < $commerce_blocks_max_pages ) : ?>
 			<li>
-				<button type="button" class="cb-pagination__button cb-pagination__button--next" data-page="<?php echo esc_attr( (string) ( $cb_current_page + 1 ) ); ?>" data-wp-on--click="actions.goToPage">
+				<button type="button" class="cb-pagination__button cb-pagination__button--next" data-page="<?php echo esc_attr( (string) ( $commerce_blocks_current_page + 1 ) ); ?>" data-wp-on--click="actions.goToPage">
 					<span class="screen-reader-text"><?php esc_html_e( 'Next page', 'commerce-blocks' ); ?></span>
 					<span aria-hidden="true">&raquo;</span>
 				</button>

@@ -4,8 +4,16 @@
  *
  * Loads the WP test framework then the plugin under test.
  *
+ * This file is CLI-only (PHPUnit) and is never shipped — see .distignore. It
+ * therefore cannot use an ABSPATH guard (WordPress is not loaded yet at this
+ * point; loading it is precisely this file's job) and its diagnostics are
+ * written to stdout rather than to an HTML response.
+ *
  * @package CommerceBlocks\Tests
  */
+
+// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- CLI-only test bootstrap; output goes to the terminal, never to a browser.
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals -- Test-suite scaffolding, not shipped plugin code.
 
 // Read WP_TESTS_DIR from env; fall back to the standard temp location.
 $_tests_dir = getenv( 'WP_TESTS_DIR' );

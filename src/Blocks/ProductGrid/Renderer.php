@@ -2,6 +2,7 @@
 
 namespace CommerceBlocks\Blocks\ProductGrid;
 
+use CommerceBlocks\Assets\Assets;
 use CommerceBlocks\Query\ProductQuery;
 use CommerceBlocks\Support\StyleBuilder;
 use CommerceBlocks\Support\Templates;
@@ -73,6 +74,8 @@ class Renderer {
 			$attributes['page'] = absint( $_GET['cb_page'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		}
 
+		Assets::maybe_enqueue_icons( $attributes['display'] );
+
 		$query = ProductQuery::build( $attributes );
 
 		$layout         = $attributes['layout'];
@@ -102,11 +105,9 @@ class Renderer {
 		 */
 		$wrapper_classes = apply_filters( 'commerce-blocks/card_classes', $wrapper_classes, $attributes );
 
-		$style_attr = StyleBuilder::from_attributes( $attributes );
-
 		$context = self::build_context( $attributes, $max_pages );
 
-		$output  = '<div class="' . esc_attr( implode( ' ', array_map( 'sanitize_html_class', $wrapper_classes ) ) ) . '"' . $style_attr;
+		$output  = '<div ' . self::wrapper_attributes( $wrapper_classes, StyleBuilder::from_attributes( $attributes ) );
 		$output .= ' data-wp-interactive="commerce-blocks"';
 		$output .= " data-wp-context='" . esc_attr( wp_json_encode( $context ) ) . "'";
 		$output .= ' data-current-page="' . esc_attr( (string) $current_page ) . '"';
@@ -148,8 +149,8 @@ class Renderer {
 				$output .= self::capture_template(
 					'pagination-numbers.php',
 					array(
-						'cb_current_page' => $current_page,
-						'cb_max_pages'    => $max_pages,
+						'commerce_blocks_current_page' => $current_page,
+						'commerce_blocks_max_pages'    => $max_pages,
 					)
 				);
 			} else {
@@ -157,9 +158,9 @@ class Renderer {
 				$output .= self::capture_template(
 					'pagination-load-more.php',
 					array(
-						'cb_current_page' => $current_page,
-						'cb_max_pages'    => $max_pages,
-						'cb_infinite'     => 'infinite_scroll' === $pagination['type'],
+						'commerce_blocks_current_page' => $current_page,
+						'commerce_blocks_max_pages'    => $max_pages,
+						'commerce_blocks_infinite'     => 'infinite_scroll' === $pagination['type'],
 					)
 				);
 			}
@@ -171,6 +172,43 @@ class Renderer {
 		self::register_interactivity_state();
 
 		return $output;
+	}
+
+	/**
+	 * Build the opening wrapper attributes, honouring block supports.
+	 *
+	 * The wrapper used to be hand-assembled, which silently discarded everything
+	 * declared under `supports` in block.json — align, spacing and the user's
+	 * Additional CSS class never reached the frontend. get_block_wrapper_attributes()
+	 * merges our own classes and CSS custom properties with the ones core derives
+	 * from those supports.
+	 *
+	 * It only works while a block is actually rendering; when render() is called
+	 * directly (REST re-render, tests) there is no block context, so fall back to
+	 * emitting our own attributes.
+	 *
+	 * @param string[] $classes   Plugin-generated wrapper classes.
+	 * @param string   $css_text  Raw CSS declarations (no `style=` wrapper).
+	 */
+	private static function wrapper_attributes( array $classes, string $css_text ): string {
+		$classes    = array_map( 'sanitize_html_class', $classes );
+		$class_attr = implode( ' ', $classes );
+
+		if ( function_exists( 'get_block_wrapper_attributes' ) && null !== \WP_Block_Supports::$block_to_render ) {
+			$extra = array( 'class' => $class_attr );
+			if ( '' !== $css_text ) {
+				$extra['style'] = $css_text;
+			}
+
+			return get_block_wrapper_attributes( $extra );
+		}
+
+		$attributes = 'class="' . esc_attr( $class_attr ) . '"';
+		if ( '' !== $css_text ) {
+			$attributes .= ' style="' . esc_attr( $css_text ) . '"';
+		}
+
+		return $attributes;
 	}
 
 	/**
@@ -209,8 +247,10 @@ class Renderer {
 				continue;
 			}
 
-			// Woo loop convention: templates may rely on global $product.
-			$GLOBALS['product'] = $product; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			// Woo loop convention: templates may rely on global $product. The name
+			// is fixed by WooCommerce — prefixing it would break every Woo template
+			// function and third-party card override that reads it.
+			$GLOBALS['product'] = $product; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
 
 			$card_classes = array( 'cb-card' );
 			if ( 'list' === $layout ) {
@@ -231,11 +271,11 @@ class Renderer {
 			$output .= self::capture_template(
 				$card_template,
 				array(
-					'cb_product'    => $product,
-					'cb_display'    => $attributes['display'],
-					'cb_badges'     => $attributes['badges'],
-					'cb_attributes' => $attributes,
-					'cb_classes'    => $card_classes,
+					'commerce_blocks_product'    => $product,
+					'commerce_blocks_display'    => $attributes['display'],
+					'commerce_blocks_badges'     => $attributes['badges'],
+					'commerce_blocks_attributes' => $attributes,
+					'commerce_blocks_classes'    => $card_classes,
 				)
 			);
 
@@ -271,6 +311,7 @@ class Renderer {
 				'categories'         => array(),
 				'tags'               => array(),
 				'include'            => array(),
+				// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Not a query call: this is the default value for the block's "exclude" attribute. ProductQuery caps the list at ProductQuery::MAX_ID_LIST before it ever reaches post__not_in.
 				'exclude'            => array(),
 				'orderBy'            => 'date',
 				'order'              => 'DESC',
@@ -339,6 +380,7 @@ class Renderer {
 				'categories'        => array_map( 'absint', (array) $attributes['categories'] ),
 				'tags'              => array_map( 'absint', (array) $attributes['tags'] ),
 				'include'           => array_map( 'absint', (array) $attributes['include'] ),
+				// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Not a query call: this serialises the block's "exclude" attribute into the Interactivity context so the REST endpoint can rebuild a matching query. The list is absint()-sanitised here and capped at ProductQuery::MAX_ID_LIST before use.
 				'exclude'           => array_map( 'absint', (array) $attributes['exclude'] ),
 				'orderBy'           => $attributes['orderBy'],
 				'order'             => $attributes['order'],
@@ -438,8 +480,8 @@ class Renderer {
 		return self::capture_template(
 			'filters-bar.php',
 			array(
-				'cb_categories' => $categories,
-				'cb_tags'       => $tags,
+				'commerce_blocks_categories' => $categories,
+				'commerce_blocks_tags'       => $tags,
 			)
 		);
 	}

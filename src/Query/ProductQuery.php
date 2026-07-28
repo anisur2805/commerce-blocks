@@ -15,6 +15,14 @@ namespace CommerceBlocks\Query;
  */
 class ProductQuery {
 
+	/**
+	 * Hard cap on the number of product IDs accepted in include[] / exclude[].
+	 *
+	 * post__in / post__not_in are expensive at scale, so the list is bounded here
+	 * rather than trusting whatever the editor or a REST client sends.
+	 */
+	public const MAX_ID_LIST = 100;
+
 	private const ORDERBY_MAP = array(
 		'date'       => array( 'orderby' => 'date' ),
 		'title'      => array( 'orderby' => 'title' ),
@@ -91,12 +99,13 @@ class ProductQuery {
 			$args['tax_query'] = $tax_query; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
 		}
 
-		// Include/exclude.
+		// Include/exclude. Both lists are capped at self::MAX_ID_LIST entries.
 		if ( ! empty( $attributes['include'] ) ) {
-			$args['post__in'] = array_map( 'absint', (array) $attributes['include'] );
+			$args['post__in'] = array_slice( array_map( 'absint', (array) $attributes['include'] ), 0, self::MAX_ID_LIST );
 		}
 		if ( ! empty( $attributes['exclude'] ) ) {
-			$args['post__not_in'] = array_map( 'absint', (array) $attributes['exclude'] );
+			// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- "Exclude products" is a user-facing block control, so the exclusion cannot be inverted into an inclusive query. The list is sanitised with absint() and hard-capped at self::MAX_ID_LIST (100) IDs above, which bounds the generated NOT IN clause.
+			$args['post__not_in'] = array_slice( array_map( 'absint', (array) $attributes['exclude'] ), 0, self::MAX_ID_LIST );
 		}
 
 		// Search.

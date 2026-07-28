@@ -18,14 +18,13 @@ if ( empty( $commerce_blocks_settings['delete_data_on_uninstall'] ) ) {
 
 delete_option( 'commerce_blocks_settings' );
 
-global $wpdb;
-$wpdb->delete(
-	$wpdb->usermeta,
-	array( 'meta_key' => '_commerce_blocks_wishlist' ),
-	array( '%s' )
-);
-$wpdb->delete(
-	$wpdb->usermeta,
-	array( 'meta_key' => '_commerce_blocks_compare' ),
-	array( '%s' )
-);
+/*
+ * Remove per-user wishlist/compare state for every user.
+ *
+ * delete_metadata() with $delete_all = true is the core API for "delete this
+ * meta key everywhere". It replaces a direct $wpdb->delete() on $wpdb->usermeta,
+ * so it also fires the delete_user_meta / deleted_user_meta hooks and invalidates
+ * the user-meta object cache, which a raw query would silently skip.
+ */
+delete_metadata( 'user', 0, '_commerce_blocks_wishlist', '', true );
+delete_metadata( 'user', 0, '_commerce_blocks_compare', '', true );

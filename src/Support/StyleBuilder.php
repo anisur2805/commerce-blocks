@@ -51,6 +51,14 @@ class StyleBuilder {
 		return $this;
 	}
 
+	/**
+	 * Build the raw CSS declaration list (no `style=` wrapper, no escaping).
+	 *
+	 * Returns declarations rather than a full attribute so the result can be
+	 * handed to get_block_wrapper_attributes(), which merges it with the
+	 * inline styles core generates from block supports (spacing, colour…) and
+	 * escapes the combined value itself. Escaping here would double-encode.
+	 */
 	public function build(): string {
 		if ( empty( $this->styles ) ) {
 			return '';
@@ -61,7 +69,7 @@ class StyleBuilder {
 			$parts[] = $property . ':' . $value;
 		}
 
-		return ' style="' . esc_attr( implode( ';', $parts ) ) . '"';
+		return implode( ';', $parts );
 	}
 
 	/**

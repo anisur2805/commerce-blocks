@@ -1,0 +1,78 @@
+# .distignore — files that exist in the source repo but must NOT ship in the
+# distributed plugin zip reviewed by WordPress.org.
+#
+# Consumed by bin/build-dist.sh (rsync --exclude-from) and compatible with
+# `wp dist-archive`. Syntax is gitignore-like: `#` comments, blank lines ignored,
+# a leading `/` anchors to the plugin root, a trailing `/` matches directories.
+#
+# WHAT SHIPS: commerce-blocks.php, uninstall.php, readme.txt, LICENSE,
+# assets/, languages/, templates/, build/ (compiled block assets),
+# src/**/*.php (PSR-4 autoloaded runtime code) and vendor/ (production-only
+# autoloader, regenerated with `composer install --no-dev` by the build script).
+
+# --- Version control / CI / editor / AI tooling ---
+/.distignore
+/.git
+/.gitignore
+/.gitattributes
+/.github
+/.claude
+/.editorconfig
+/.vscode
+/.idea
+
+# --- OS junk ---
+.DS_Store
+Thumbs.db
+*.swp
+
+# --- JS toolchain ---
+/node_modules
+/package.json
+/package-lock.json
+/yarn.lock
+/tsconfig.json
+/jest.config.js
+/babel.config.js
+/webpack.config.js
+/.eslintrc.json
+/.eslintignore
+/.prettierrc.json
+/.prettierignore
+/.stylelintrc.json
+/.stylelintignore
+
+# --- Uncompiled block sources ---
+# src/product-grid/ holds the TS/SCSS inputs only. The registered block is
+# build/product-grid/block.json (see src/Blocks/ProductGrid/Block.php:11), so
+# these are safe to drop. Everything else under src/ is PHP and MUST ship.
+/src/product-grid
+
+# --- PHP dev tooling / QA config ---
+/phpcs.xml.dist
+/phpstan.neon.dist
+/phpstan-bootstrap.php
+/phpunit.xml.dist
+*.dist
+/.phpunit.result.cache
+/.phpunit.cache
+/tests
+/bin
+
+# --- Local dev environments ---
+/.wp-env.json
+/.wp-env.override.json
+/blueprint.json
+/.env
+/wp-cli.local.yml
+
+# --- Docs: readme.txt is the canonical one for WordPress.org ---
+*.md
+
+# --- Build output / archives ---
+/dist
+*.zip
+/coverage
+/test-results
+/playwright-report
+*.log

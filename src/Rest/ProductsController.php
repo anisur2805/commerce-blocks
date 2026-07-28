@@ -102,6 +102,7 @@ class ProductsController extends \WP_REST_Controller {
 			'categories'        => array_map( 'absint', (array) $request->get_param( 'categories' ) ),
 			'tags'              => array_map( 'absint', (array) $request->get_param( 'tags' ) ),
 			'include'           => array_map( 'absint', (array) $request->get_param( 'include' ) ),
+			// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Not a get_posts() call: this builds the attribute array handed to ProductQuery, which caps the list at ProductQuery::MAX_ID_LIST before it ever reaches post__not_in. The request parameter is additionally bounded by sanitize_int_array().
 			'exclude'           => array_map( 'absint', (array) $request->get_param( 'exclude' ) ),
 			'orderBy'           => (string) $request->get_param( 'orderby' ),
 			'order'             => (string) $request->get_param( 'order' ),
@@ -208,6 +209,7 @@ class ProductsController extends \WP_REST_Controller {
 				'default'           => array(),
 				'sanitize_callback' => array( $this, 'sanitize_int_array' ),
 			),
+			// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Not a get_posts() call: this is the REST argument schema for the "exclude" query parameter. Its sanitize_callback caps the list length, and ProductQuery caps it again before building post__not_in.
 			'exclude'    => array(
 				'description'       => __( 'Exclude specific product IDs.', 'commerce-blocks' ),
 				'type'              => 'array',
@@ -317,7 +319,11 @@ class ProductsController extends \WP_REST_Controller {
 	 * @return int[]
 	 */
 	public function sanitize_int_array( $value ): array {
-		return array_values( array_filter( array_map( 'absint', (array) $value ) ) );
+		$ids = array_values( array_filter( array_map( 'absint', (array) $value ) ) );
+
+		// Bound the list so an unauthenticated caller cannot force an unbounded
+		// IN / NOT IN clause by posting thousands of IDs.
+		return array_slice( $ids, 0, ProductQuery::MAX_ID_LIST );
 	}
 
 	/**
