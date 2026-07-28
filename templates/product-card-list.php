@@ -67,15 +67,17 @@ $cb_supports_ajax_cart = $cb_product->supports( 'ajax_add_to_cart' ) && $cb_prod
 					?>
 				</a>
 
-				<?php if ( $cb_show_sale || $cb_show_new ) : ?>
-					<div class="cb-card__badges">
-						<?php if ( $cb_show_sale ) : ?>
-							<span class="cb-card__badge cb-card__badge--sale"><?php echo esc_html( $cb_badges['saleBadgeText'] ?? __( 'Sale', 'commerce-blocks' ) ); ?></span>
-						<?php endif; ?>
-						<?php if ( $cb_show_new ) : ?>
-							<span class="cb-card__badge cb-card__badge--new"><?php echo esc_html( $cb_badges['newBadgeText'] ?? __( 'New', 'commerce-blocks' ) ); ?></span>
-						<?php endif; ?>
-					</div>
+			</div>
+		<?php endif; ?>
+
+		<?php // Badges sit outside the media block so they still render when images are disabled. ?>
+		<?php if ( $cb_show_sale || $cb_show_new ) : ?>
+			<div class="cb-card__badges">
+				<?php if ( $cb_show_sale ) : ?>
+					<span class="cb-card__badge cb-card__badge--sale"><?php echo esc_html( $cb_badges['saleBadgeText'] ?? __( 'Sale', 'commerce-blocks' ) ); ?></span>
+				<?php endif; ?>
+				<?php if ( $cb_show_new ) : ?>
+					<span class="cb-card__badge cb-card__badge--new"><?php echo esc_html( $cb_badges['newBadgeText'] ?? __( 'New', 'commerce-blocks' ) ); ?></span>
 				<?php endif; ?>
 			</div>
 		<?php endif; ?>

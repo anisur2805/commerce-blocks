@@ -1,22 +1,122 @@
 // Editor-only styles for the Product Grid block.
+// Two jobs:
+//  1. Make the Style panel's nested sub-sections (Card / Image / Title /
+//     Price & rating / Add-to-cart button / Badge — see edit.tsx) read as
+//     sub-sections rather than as six more top-level panels.
+//  2. Give the ServerSideRender preview a visible "catching up" state, so a
+//     change that is in flight never looks like a change that did nothing.
 
 .cb-editor-color-control {
+
 	.components-base-control__field {
 		margin-bottom: 8px;
 	}
+
+	.components-color-palette {
+		margin-top: 4px;
+	}
 }
 
-.cb-editor-panel-heading {
-	margin: 16px 0 4px;
-	font-weight: 600;
+// Breathing room between a colour swatch row and the control after it.
+.cb-editor-color-control + .components-base-control {
+	margin-top: 12px;
+}
+
+// The Style panel hosts nested PanelBody sections. Let them run edge to edge
+// inside the parent body so their dividers line up with the sidebar, and mark
+// them with a quiet rail so the nesting stays legible.
+.cb-editor-style-panel {
+
+	.cb-editor-subpanel {
+		margin: 0 -16px;
+		border-top: 1px solid #e0e0e0;
+		border-bottom: 0;
+
+		&:first-of-type {
+			margin-top: 16px;
+		}
+
+		> .components-panel__body-title {
+			margin: 0;
+			border: 0;
+
+			> .components-button {
+				height: auto;
+				padding: 10px 16px;
+				font-size: 11px;
+				font-weight: 600;
+				text-transform: uppercase;
+				letter-spacing: 0.06em;
+			}
+
+			svg {
+				width: 20px;
+				height: 20px;
+			}
+		}
+
+		&.is-opened {
+			padding-bottom: 12px;
+		}
+
+		.components-base-control:last-child {
+			margin-bottom: 0;
+		}
+	}
+}
+
+// ServerSideRender preview states.
+.cb-editor-preview {
+	position: relative;
+}
+
+// Deliberately does NOT dim the previous render: fading the preview out is
+// what made a small change read as "the block went blank", and the previous
+// markup is a better placeholder for the incoming markup than an empty box.
+.cb-editor-preview__status {
+	position: absolute;
+	z-index: 2;
+	top: 8px;
+	right: 8px;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 4px 10px 4px 4px;
+	border-radius: 2px;
+	background: #1e1e1e;
+	color: #fff;
 	font-size: 11px;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
-	color: #757575;
+	line-height: 1.4;
+	pointer-events: none;
+
+	.components-spinner {
+		margin: 0;
+		filter: invert(1);
+	}
+}
+
+// The badge fades in rather than popping, but only where motion is welcome.
+@media (prefers-reduced-motion: no-preference) {
+
+	.cb-editor-preview__status {
+		animation: cb-editor-preview-fade 160ms ease-out;
+	}
+}
+
+@keyframes cb-editor-preview-fade {
+
+	from {
+		opacity: 0;
+	}
+
+	to {
+		opacity: 1;
+	}
 }
 
 // Keep the SSR preview from leaking interactive affordances in the editor.
 .editor-styles-wrapper .cb-product-grid {
+
 	.cb-view-switcher__button,
 	.cb-pagination__button,
 	.cb-load-more__button,

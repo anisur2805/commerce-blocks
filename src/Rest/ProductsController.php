@@ -242,18 +242,16 @@ class ProductsController extends \WP_REST_Controller {
 				'sanitize_callback' => 'sanitize_text_field',
 			),
 			'minPrice'   => array(
-				'description'       => __( 'Minimum price.', 'commerce-blocks' ),
-				'type'              => 'number',
-				'default'           => 0,
-				'minimum'           => 0,
-				'sanitize_callback' => 'rest_sanitize_number',
+				'description' => __( 'Minimum price.', 'commerce-blocks' ),
+				'type'        => 'number',
+				'default'     => 0,
+				'minimum'     => 0,
 			),
 			'maxPrice'   => array(
-				'description'       => __( 'Maximum price.', 'commerce-blocks' ),
-				'type'              => 'number',
-				'default'           => 0,
-				'minimum'           => 0,
-				'sanitize_callback' => 'rest_sanitize_number',
+				'description' => __( 'Maximum price.', 'commerce-blocks' ),
+				'type'        => 'number',
+				'default'     => 0,
+				'minimum'     => 0,
 			),
 			'inStock'    => array(
 				'description'       => __( 'Limit to in-stock products.', 'commerce-blocks' ),
@@ -269,26 +267,49 @@ class ProductsController extends \WP_REST_Controller {
 				'sanitize_callback' => 'sanitize_text_field',
 			),
 			'display'    => array(
-				'description' => __( 'Display toggles for card markup.', 'commerce-blocks' ),
-				'type'        => 'object',
-				'default'     => array(),
+				'description'       => __( 'Display toggles for card markup.', 'commerce-blocks' ),
+				'type'              => 'object',
+				'default'           => array(),
+				'sanitize_callback' => array( self::class, 'sanitize_object_param' ),
 			),
 			'badges'     => array(
-				'description' => __( 'Badge settings for card markup.', 'commerce-blocks' ),
-				'type'        => 'object',
-				'default'     => array(),
+				'description'       => __( 'Badge settings for card markup.', 'commerce-blocks' ),
+				'type'              => 'object',
+				'default'           => array(),
+				'sanitize_callback' => array( self::class, 'sanitize_object_param' ),
 			),
 			'style'      => array(
-				'description' => __( 'Style settings (unused in card HTML, echoed for clients).', 'commerce-blocks' ),
-				'type'        => 'object',
-				'default'     => array(),
+				'description'       => __( 'Style settings (unused in card HTML, echoed for clients).', 'commerce-blocks' ),
+				'type'              => 'object',
+				'default'           => array(),
+				'sanitize_callback' => array( self::class, 'sanitize_object_param' ),
 			),
 			'hover'      => array(
-				'description' => __( 'Hover settings for card markup.', 'commerce-blocks' ),
-				'type'        => 'object',
-				'default'     => array(),
+				'description'       => __( 'Hover settings for card markup.', 'commerce-blocks' ),
+				'type'              => 'object',
+				'default'           => array(),
+				'sanitize_callback' => array( self::class, 'sanitize_object_param' ),
 			),
 		);
+	}
+
+	/**
+	 * Accept an object param that arrived as a JSON string.
+	 *
+	 * The view script sends `display`/`badges`/`hover`/`style` as JSON in the
+	 * query string, which an `object` schema rejects outright. Decode those
+	 * back to an array and let normalization downstream handle the contents.
+	 *
+	 * @param mixed $value Raw parameter value.
+	 * @return array
+	 */
+	public static function sanitize_object_param( $value ): array {
+		if ( is_string( $value ) ) {
+			$decoded = json_decode( $value, true );
+			$value   = is_array( $decoded ) ? $decoded : array();
+		}
+
+		return is_array( $value ) ? $value : array();
 	}
 
 	/**

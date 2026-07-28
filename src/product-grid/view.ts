@@ -1,27 +1,56 @@
 /**
  * Product Grid frontend interactivity (WordPress Interactivity API).
  *
- * All per-block runtime state lives in the block's `data-wp-context`
- * (reactive via getContext()), so multiple grids on one page are isolated.
- * Card HTML is always rendered server-side via the REST endpoint — the
- * client never builds card markup.
+ * Card HTML is always rendered server-side via the REST endpoint — the client
+ * never builds card markup.
+ *
+ * Where the reactive values live
+ * ------------------------------
+ * The SSR markup binds its directives to `state.*`, not `context.*`
+ * (Renderer::render() and templates/*.php):
+ *
+ *   .cb-grid          data-wp-class--cb-is-loading="state.isLoading"
+ *   .cb-error-region  data-wp-bind--hidden="!state.hasError"
+ *   .cb-live-region   data-wp-text="state.announcement"
+ *   view switcher     data-wp-class--is-active="state.isGridView"
+ *   load more         data-wp-bind--hidden="state.isAtEnd"
+ *
+ * so those five must be written on the store's `state`, which is what
+ * Renderer::register_interactivity_state() seeds. Interactivity contexts only
+ * make a key reactive if it was declared in `data-wp-context`; isLoading /
+ * hasError / announcement are not in build_context(), so writing them onto the
+ * context (as this file previously did) updated nothing.
+ *
+ * `page` and `layout` stay on the context — they are per-grid bookkeeping that
+ * no directive reads, so they keep working with several grids on one page.
  */
 import { store, getContext, getElement } from '@wordpress/interactivity';
 import { sprintf, buildParams as buildParamsUtil, pageItems } from './utils';
 
+interface CbI18n {
+	showingProducts: string;
+	loading: string;
+	error: string;
+	retry: string;
+	empty: string;
+	added: string;
+	endOfResults: string;
+}
+
 interface CbData {
-	restUrl: string;
-	storeApiUrl: string;
-	storeApiNonce: string;
-	i18n: {
-		showingProducts: string;
-		loading: string;
-		error: string;
-		retry: string;
-		empty: string;
-		added: string;
-		endOfResults: string;
-	};
+	restUrl?: string;
+	storeApiUrl?: string;
+	storeApiNonce?: string;
+}
+
+interface CbState {
+	isLoading: boolean;
+	hasError: boolean;
+	announcement: string;
+	isGridView: boolean;
+	isAtEnd: boolean;
+	/** Registered server-side; never re-declared here. */
+	i18n?: CbI18n;
 }
 
 interface CbContext {
@@ -31,18 +60,8 @@ interface CbContext {
 	enableUrlState: boolean;
 	page: number;
 	layout: string;
-	isGridView: boolean;
-	isLoading: boolean;
-	hasError: boolean;
-	isAtEnd: boolean;
-	announcement: string;
 	query: Record< string, unknown >;
 	render: Record< string, unknown >;
-	// Runtime-only (not serialized by PHP).
-	_abort?: AbortController;
-	_debounce?: ReturnType< typeof setTimeout >;
-	_lastParams?: Record< string, string >;
-	_cartToken?: string;
 }
 
 declare global {
@@ -51,23 +70,87 @@ declare global {
 	}
 }
 
-const data: CbData = window.commerceBlocksData || ( {
-	restUrl: '/wp-json/commerce-blocks/v1/products',
-	storeApiUrl: '/wp-json/wc/store/v1',
-	storeApiNonce: '',
-	i18n: {
-		showingProducts: 'Showing %d products',
-		loading: 'Loading products…',
-		error: 'Couldn’t load products.',
-		retry: 'Retry',
-		empty: 'No products found.',
-		added: 'Added to cart',
-		endOfResults: 'You’ve reached the end.',
-	},
-} as CbData );
+/**
+ * Endpoints only — all user-facing strings come from the Interactivity state.
+ * Read per key so a partially populated `commerceBlocksData` still falls back
+ * to the plugin's own routes.
+ */
+const endpoints = {
+	rest: window.commerceBlocksData?.restUrl || '/wp-json/commerce-blocks/v1/products',
+	storeApi: window.commerceBlocksData?.storeApiUrl || '/wp-json/wc/store/v1',
+	storeApiNonce: window.commerceBlocksData?.storeApiNonce || '',
+};
 
-function rootOf( ref: HTMLElement ): HTMLElement | null {
-	return ref.closest( '.cb-product-grid' );
+/** Delay before an in-flight request may show any loading affordance. */
+const LOADING_GRACE_MS = 140;
+
+/** Debounce for free-text / numeric filter inputs. */
+const FILTER_DEBOUNCE_MS = 300;
+
+/**
+ * Per-block runtime handles (abort controllers, timers, observers).
+ *
+ * Deliberately kept out of `context`: context is a reactive proxy and writing
+ * timer ids into it schedules pointless work.
+ */
+interface RuntimeState {
+	abort?: AbortController;
+	filterTimer?: ReturnType< typeof setTimeout >;
+	loadingTimer?: ReturnType< typeof setTimeout >;
+	labelTimer?: ReturnType< typeof setTimeout >;
+	observer?: IntersectionObserver;
+	busy: boolean;
+}
+
+const runtimes = new WeakMap< HTMLElement, RuntimeState >();
+
+function runtimeFor( root: HTMLElement ): RuntimeState {
+	let runtime = runtimes.get( root );
+	if ( ! runtime ) {
+		runtime = { busy: false };
+		runtimes.set( root, runtime );
+	}
+	return runtime;
+}
+
+function rootOf( ref: HTMLElement | null | undefined ): HTMLElement | null {
+	return ref?.closest?.( '.cb-product-grid' ) ?? null;
+}
+
+function prefersReducedMotion(): boolean {
+	return (
+		typeof window.matchMedia === 'function' &&
+		window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches
+	);
+}
+
+function toPositiveInt( value: unknown, fallback: number ): number {
+	const parsed = typeof value === 'number' ? value : parseInt( String( value ?? '' ), 10 );
+	return Number.isFinite( parsed ) && parsed > 0 ? Math.floor( parsed ) : fallback;
+}
+
+function i18n( key: keyof CbI18n ): string {
+	return state.i18n?.[ key ] ?? '';
+}
+
+/**
+ * Seed the context keys the server does not serialize.
+ *
+ * build_context() emits perPage/maxPages/paginationType/enableUrlState/query/
+ * render — but not `page` or `layout`. Without this, `ctx.page + 1` is NaN and
+ * load-more / infinite scroll request `page=NaN`. The wrapper carries the real
+ * values in data-current-page / data-max-pages.
+ */
+function ensureContext( ctx: CbContext, root: HTMLElement ): void {
+	if ( ! Number.isFinite( ctx.page ) || ctx.page < 1 ) {
+		ctx.page = toPositiveInt( root.dataset.currentPage, 1 );
+	}
+	if ( ! Number.isFinite( ctx.maxPages ) || ctx.maxPages < 1 ) {
+		ctx.maxPages = toPositiveInt( root.dataset.maxPages, 1 );
+	}
+	if ( typeof ctx.layout !== 'string' || ctx.layout === '' ) {
+		ctx.layout = root.classList.contains( 'cb-layout-list' ) ? 'list' : 'grid';
+	}
 }
 
 /** Read current filter-bar values from the block root. */
@@ -120,12 +203,15 @@ function syncUrl( ctx: CbContext, filters: Record< string, string > ): void {
 	window.history.replaceState( {}, '', url.toString() );
 }
 
-async function fetchProducts( ctx: CbContext, params: Record< string, string > ): Promise< { html: string; found: number; maxPages: number; page: number } | null > {
-	ctx._abort?.abort();
+async function fetchProducts(
+	runtime: RuntimeState,
+	params: Record< string, string >
+): Promise< { html: string; found: number; maxPages: number; page: number } | null > {
+	runtime.abort?.abort();
 	const controller = new AbortController();
-	ctx._abort = controller;
+	runtime.abort = controller;
 
-	const url = new URL( data.restUrl, window.location.origin );
+	const url = new URL( endpoints.rest, window.location.origin );
 	Object.entries( params ).forEach( ( [ key, value ] ) => url.searchParams.set( key, value ) );
 
 	try {
@@ -147,36 +233,108 @@ async function fetchProducts( ctx: CbContext, params: Record< string, string > )
 }
 
 /**
+ * Start a request.
+ *
+ * Busy is flagged immediately so guards (load more, infinite scroll) work, but
+ * the *visible* loading state is held back by a grace period: a fast response
+ * then never produces a one-frame flash, and a screen reader is never told
+ * "Loading…" about a request that has already finished.
+ *
+ * For a replacing fetch the grid's current height is pinned inline first, so
+ * the innerHTML swap cannot collapse the page under the reader's scroll
+ * position. It is released only once the new cards are in the DOM.
+ */
+function beginLoading( root: HTMLElement, append: boolean ): void {
+	const runtime = runtimeFor( root );
+	runtime.busy = true;
+
+	if ( ! append ) {
+		const grid = root.querySelector< HTMLElement >( '.cb-grid' );
+		if ( grid ) {
+			const height = Math.round( grid.getBoundingClientRect().height );
+			if ( height > 0 ) {
+				grid.style.minHeight = `${ height }px`;
+			}
+		}
+	}
+
+	if ( runtime.loadingTimer ) {
+		clearTimeout( runtime.loadingTimer );
+	}
+	runtime.loadingTimer = setTimeout( () => {
+		if ( ! runtime.busy ) {
+			return;
+		}
+		state.isLoading = true;
+		state.announcement = i18n( 'loading' );
+		// Styling hooks for the CSS owner: which kind of update is in flight.
+		root.classList.add( append ? 'cb-is-appending' : 'cb-is-replacing' );
+	}, LOADING_GRACE_MS );
+}
+
+function endLoading( root: HTMLElement ): void {
+	const runtime = runtimeFor( root );
+	runtime.busy = false;
+	if ( runtime.loadingTimer ) {
+		clearTimeout( runtime.loadingTimer );
+		runtime.loadingTimer = undefined;
+	}
+	state.isLoading = false;
+	root.classList.remove( 'cb-is-appending', 'cb-is-replacing' );
+
+	const grid = root.querySelector< HTMLElement >( '.cb-grid' );
+	if ( grid ) {
+		grid.style.removeProperty( 'min-height' );
+	}
+}
+
+/**
  * Replace (or append) the card list and update meta.
  *
  * Trust boundary: `result.html` is rendered by our own REST endpoint
  * (commerce-blocks/v1/products) from server-side templates where every
  * output is escaped (esc_html/esc_url/wp_kses_post). It is never
  * user-supplied markup — same contract as WooCommerce Blocks' partials.
+ *
+ * @return The first newly appended list item, when appending.
  */
-function applyResult( ctx: CbContext, root: HTMLElement, result: { html: string; found: number; maxPages: number }, append: boolean ): void {
+function applyResult(
+	ctx: CbContext,
+	root: HTMLElement,
+	result: { html: string; found: number; maxPages: number },
+	append: boolean
+): HTMLElement | null {
 	const list = root.querySelector( '[data-cb-list]' );
 	const grid = root.querySelector( '.cb-grid' );
 	if ( ! grid ) {
-		return;
+		return null;
 	}
 
 	ctx.maxPages = result.maxPages;
-	ctx.isAtEnd = ctx.page >= result.maxPages;
-	ctx.hasError = false;
-	ctx.announcement = result.found > 0 ? sprintf( data.i18n.showingProducts, result.found ) : data.i18n.empty;
+	state.isAtEnd = ctx.page >= result.maxPages;
+	state.hasError = false;
+	state.announcement =
+		result.found > 0 ? sprintf( i18n( 'showingProducts' ), result.found ) : i18n( 'empty' );
 
 	if ( result.html.trim() === '' ) {
 		if ( ! append ) {
-			grid.innerHTML = `<div class="cb-empty-state" role="status"><p>${ data.i18n.empty }</p></div>`;
+			grid.innerHTML = `<div class="cb-empty-state" role="status"><p>${ i18n( 'empty' ) }</p></div>`;
 		}
-		return;
+		return null;
 	}
+
+	let firstAppended: HTMLElement | null = null;
 
 	if ( append && list ) {
 		const incoming = new DOMParser().parseFromString( result.html, 'text/html' );
 		const newItems = incoming.querySelectorAll( '[data-cb-list] > li' );
-		newItems.forEach( ( li ) => list.appendChild( li.cloneNode( true ) ) );
+		newItems.forEach( ( li ) => {
+			const node = li.cloneNode( true ) as HTMLElement;
+			list.appendChild( node );
+			if ( ! firstAppended ) {
+				firstAppended = node;
+			}
+		} );
 	} else {
 		grid.innerHTML = result.html;
 	}
@@ -186,6 +344,8 @@ function applyResult( ctx: CbContext, root: HTMLElement, result: { html: string;
 	if ( paginationRegion && ctx.paginationType === 'numbers' ) {
 		paginationRegion.innerHTML = buildNumbersPagination( ctx );
 	}
+
+	return firstAppended;
 }
 
 /** Minimal client-side numbered pagination markup (matches PHP partial). */
@@ -216,55 +376,106 @@ function buildNumbersPagination( ctx: CbContext ): string {
 	return `<nav class="cb-pagination cb-pagination--numbers" aria-label="Product grid pagination"><ul class="cb-pagination__list">${ prev }${ buttons }${ next }</ul></nav>`;
 }
 
-async function refreshGrid( ctx: CbContext, root: HTMLElement, page: number, append = false ): Promise< void > {
+function firstFocusable( scope: HTMLElement | null ): HTMLElement | null {
+	return scope?.querySelector< HTMLElement >( 'a[href], button:not([disabled])' ) ?? null;
+}
+
+/**
+ * Move focus after the card list has been rebuilt.
+ *
+ * A numbered-pagination click destroys the very button that was activated, so
+ * keyboard focus would otherwise fall back to <body> and the reader would lose
+ * their place. Park focus on the grid region instead and bring the grid into
+ * view with a motion-respecting scroll, so the movement tracks the action the
+ * user just took rather than teleporting.
+ */
+function moveFocusToGrid( root: HTMLElement ): void {
+	const grid = root.querySelector< HTMLElement >( '.cb-grid' );
+	if ( ! grid ) {
+		return;
+	}
+	if ( ! grid.hasAttribute( 'tabindex' ) ) {
+		// Programmatic-only focus target.
+		grid.setAttribute( 'tabindex', '-1' );
+	}
+	grid.focus( { preventScroll: true } );
+
+	const top = root.getBoundingClientRect().top + window.scrollY;
+	if ( window.scrollY > top ) {
+		window.scrollTo( { top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' } );
+	}
+}
+
+type FocusMode = 'none' | 'grid' | 'appended';
+
+async function refreshGrid(
+	ctx: CbContext,
+	root: HTMLElement,
+	page: number,
+	append = false,
+	focusMode: FocusMode = 'none'
+): Promise< void > {
+	ensureContext( ctx, root );
+
+	const runtime = runtimeFor( root );
+	const activeBefore = document.activeElement;
 	const filters = readFilters( root );
 	const params = buildParams( ctx, filters, page );
-	ctx._lastParams = params;
-	ctx.isLoading = true;
-	ctx.announcement = data.i18n.loading;
+
+	beginLoading( root, append );
 
 	try {
-		const result = await fetchProducts( ctx, params );
-		ctx.isLoading = false;
+		const result = await fetchProducts( runtime, params );
 		if ( result === null ) {
-			return; // Aborted.
+			return; // Aborted — a newer request now owns the loading state.
 		}
-		ctx.page = result.page;
-		applyResult( ctx, root, result, append );
+
+		ctx.page = toPositiveInt( result.page, page );
+		const firstAppended = applyResult( ctx, root, result, append );
 		syncUrl( ctx, filters );
+		// Released only after the new cards are in the DOM, so the reserved
+		// height covers the swap itself.
+		endLoading( root );
+
+		if ( focusMode === 'grid' ) {
+			moveFocusToGrid( root );
+		} else if ( focusMode === 'appended' ) {
+			// Keep focus on Load more while it survives; when the final page
+			// hides it, hand focus to the first newly added card instead.
+			const button = root.querySelector< HTMLElement >( '.cb-load-more__button' );
+			if ( button && activeBefore === button && state.isAtEnd ) {
+				( firstFocusable( firstAppended ) ?? firstAppended )?.focus?.();
+			}
+		}
 	} catch {
-		ctx.isLoading = false;
-		ctx.hasError = true;
-		ctx.announcement = data.i18n.error;
+		endLoading( root );
+		state.hasError = true;
+		state.announcement = i18n( 'error' );
 	}
 }
 
 async function addToCartRequest( productId: number, retry = false ): Promise< Response > {
 	const headers: Record< string, string > = {
 		'Content-Type': 'application/json',
-		Nonce: data.storeApiNonce,
-		'X-WC-Store-API-Nonce': data.storeApiNonce,
+		Nonce: endpoints.storeApiNonce,
+		'X-WC-Store-API-Nonce': endpoints.storeApiNonce,
 	};
-	const response = await fetch( `${ data.storeApiUrl }/cart/add-item`, {
+	const response = await fetch( `${ endpoints.storeApi }/cart/add-item`, {
 		method: 'POST',
 		headers,
 		credentials: 'same-origin',
 		body: JSON.stringify( { id: productId, quantity: 1 } ),
 	} );
 
-	// Invalid/expired nonce or cart token → refresh cart session, retry once.
+	// Invalid/expired nonce or cart token → refresh the cart session, retry once.
 	if ( ( response.status === 403 || response.status === 409 ) && ! retry ) {
 		try {
-			const cartResponse = await fetch( `${ data.storeApiUrl }/cart`, {
-				headers: { Nonce: data.storeApiNonce },
+			await fetch( `${ endpoints.storeApi }/cart`, {
+				headers: { Nonce: endpoints.storeApiNonce },
 				credentials: 'same-origin',
 			} );
-			const token = cartResponse.headers.get( 'Cart-Token' );
-			if ( token ) {
-				data.storeApiNonce = data.storeApiNonce; // Nonce unchanged; token carried below.
-			}
 		} catch {
-			// Fall through to retry with same credentials.
+			// Fall through to retry with the same credentials.
 		}
 		return addToCartRequest( productId, true );
 	}
@@ -272,14 +483,42 @@ async function addToCartRequest( productId: number, retry = false ): Promise< Re
 	return response;
 }
 
-store( 'commerce-blocks', {
-	state: {},
+/**
+ * `isGridView` / `isAtEnd` are read by directives but are not part of the
+ * server-registered state, so they are declared here — at module evaluation,
+ * before hydration — and seeded from the SSR markup. Declaring them up front
+ * is what makes them reactive; keys added to a store after hydration are not.
+ */
+function firstRoot(): HTMLElement | null {
+	return document.querySelector< HTMLElement >( '.cb-product-grid' );
+}
+
+function initialIsGridView(): boolean {
+	return ! firstRoot()?.classList.contains( 'cb-layout-list' );
+}
+
+function initialIsAtEnd(): boolean {
+	const root = firstRoot();
+	if ( ! root ) {
+		return true;
+	}
+	return (
+		toPositiveInt( root.dataset.currentPage, 1 ) >= toPositiveInt( root.dataset.maxPages, 1 )
+	);
+}
+
+const productGridStore = store( 'commerce-blocks', {
+	state: {
+		isGridView: initialIsGridView(),
+		isAtEnd: initialIsAtEnd(),
+	},
 	actions: {
 		onFilterChange() {
 			const ctx = getContext< CbContext >();
 			const { ref } = getElement();
 			const root = rootOf( ref as HTMLElement );
 			if ( ! root ) return;
+			ensureContext( ctx, root );
 			ctx.page = 1;
 			void refreshGrid( ctx, root, 1 );
 		},
@@ -289,13 +528,15 @@ store( 'commerce-blocks', {
 			const { ref } = getElement();
 			const root = rootOf( ref as HTMLElement );
 			if ( ! root ) return;
-			if ( ctx._debounce ) {
-				clearTimeout( ctx._debounce );
+			const runtime = runtimeFor( root );
+			if ( runtime.filterTimer ) {
+				clearTimeout( runtime.filterTimer );
 			}
-			ctx._debounce = setTimeout( () => {
+			runtime.filterTimer = setTimeout( () => {
+				ensureContext( ctx, root );
 				ctx.page = 1;
 				void refreshGrid( ctx, root, 1 );
-			}, 300 );
+			}, FILTER_DEBOUNCE_MS );
 		},
 
 		goToPage() {
@@ -305,15 +546,17 @@ store( 'commerce-blocks', {
 			const root = rootOf( el );
 			const page = parseInt( el.dataset.page || '1', 10 );
 			if ( ! root || ! Number.isInteger( page ) || page < 1 ) return;
-			void refreshGrid( ctx, root, page );
+			void refreshGrid( ctx, root, page, false, 'grid' );
 		},
 
 		loadMore() {
 			const ctx = getContext< CbContext >();
 			const { ref } = getElement();
 			const root = rootOf( ref as HTMLElement );
-			if ( ! root || ctx.page >= ctx.maxPages ) return;
-			void refreshGrid( ctx, root, ctx.page + 1, true );
+			if ( ! root ) return;
+			ensureContext( ctx, root );
+			if ( runtimeFor( root ).busy || ctx.page >= ctx.maxPages ) return;
+			void refreshGrid( ctx, root, ctx.page + 1, true, 'appended' );
 		},
 
 		switchView() {
@@ -322,12 +565,18 @@ store( 'commerce-blocks', {
 			const el = ref as HTMLElement;
 			const root = rootOf( el );
 			if ( ! root ) return;
+			ensureContext( ctx, root );
 			const view = el.dataset.view === 'list' ? 'list' : 'grid';
 			if ( view === ctx.layout ) return;
 			ctx.layout = view;
-			ctx.isGridView = view === 'grid';
+			state.isGridView = view === 'grid';
 			root.classList.toggle( 'cb-layout-grid', view === 'grid' );
 			root.classList.toggle( 'cb-layout-list', view === 'list' );
+			// aria-pressed is authored server-side and is not directive-bound,
+			// so keep the pair in sync by hand.
+			root.querySelectorAll< HTMLElement >( '.cb-view-switcher__button' ).forEach( ( button ) => {
+				button.setAttribute( 'aria-pressed', button.dataset.view === view ? 'true' : 'false' );
+			} );
 			void refreshGrid( ctx, root, ctx.page );
 		},
 
@@ -336,45 +585,65 @@ store( 'commerce-blocks', {
 			const { ref } = getElement();
 			const root = rootOf( ref as HTMLElement );
 			if ( ! root ) return;
-			ctx.hasError = false;
-			void refreshGrid( ctx, root, ctx.page );
+			ensureContext( ctx, root );
+			state.hasError = false;
+			void refreshGrid( ctx, root, ctx.page, false, 'grid' );
 		},
 
 		async addToCart() {
 			const { ref } = getElement();
 			const button = ref as HTMLButtonElement;
 			const productId = parseInt( button.dataset.productId || '0', 10 );
-			if ( ! productId ) return;
+			if ( ! productId || button.disabled ) return;
 
+			const root = rootOf( button );
+			const runtime = root ? runtimeFor( root ) : null;
 			const label = button.querySelector( '.cb-add-to-cart__label' );
 			const originalText = label?.textContent || '';
+
+			// Pin the current width so swapping the label can't reflow the card.
+			button.style.minWidth = `${ Math.round( button.getBoundingClientRect().width ) }px`;
 			button.disabled = true;
 			button.setAttribute( 'aria-busy', 'true' );
-			if ( label ) label.textContent = data.i18n.loading;
+			if ( label ) label.textContent = i18n( 'loading' ) || originalText;
+
+			const settle = () => {
+				button.disabled = false;
+				button.removeAttribute( 'aria-busy' );
+			};
+			const resetLabel = () => {
+				if ( label ) label.textContent = originalText;
+				button.classList.remove( 'is-added' );
+				button.style.removeProperty( 'min-width' );
+			};
+			if ( runtime?.labelTimer ) {
+				clearTimeout( runtime.labelTimer );
+			}
 
 			try {
 				const response = await addToCartRequest( productId );
-				if ( response.ok ) {
-					if ( label ) label.textContent = data.i18n.added;
-					button.classList.add( 'is-added' );
-					document.dispatchEvent( new CustomEvent( 'commerce-blocks:cart-updated', { bubbles: true, detail: { productId } } ) );
-					document.body.dispatchEvent( new CustomEvent( 'wc-blocks_added_to_cart', { bubbles: true } ) );
-					setTimeout( () => {
-						if ( label ) label.textContent = originalText;
-						button.classList.remove( 'is-added' );
-						button.disabled = false;
-						button.removeAttribute( 'aria-busy' );
-					}, 2000 );
-				} else {
+				if ( ! response.ok ) {
 					throw new Error( `HTTP ${ response.status }` );
 				}
+				// Re-enable straight away: the confirmation is a label state,
+				// not a reason to keep the control dead for two seconds.
+				settle();
+				if ( label ) label.textContent = i18n( 'added' ) || originalText;
+				button.classList.add( 'is-added' );
+				// Announce through the block's live region — a silent label
+				// swap is invisible to a screen reader.
+				state.announcement = i18n( 'added' );
+				document.dispatchEvent( new CustomEvent( 'commerce-blocks:cart-updated', { bubbles: true, detail: { productId } } ) );
+				document.body.dispatchEvent( new CustomEvent( 'wc-blocks_added_to_cart', { bubbles: true } ) );
 			} catch {
-				if ( label ) label.textContent = data.i18n.retry;
-				button.disabled = false;
-				button.removeAttribute( 'aria-busy' );
-				setTimeout( () => {
-					if ( label ) label.textContent = originalText;
-				}, 2000 );
+				settle();
+				if ( label ) label.textContent = i18n( 'retry' ) || originalText;
+				state.announcement = i18n( 'error' );
+			}
+
+			const timer = setTimeout( resetLabel, 2000 );
+			if ( runtime ) {
+				runtime.labelTimer = timer;
 			}
 		},
 	},
@@ -384,22 +653,41 @@ store( 'commerce-blocks', {
 			const ctx = getContext< CbContext >();
 			const { ref } = getElement();
 			const sentinel = ref as HTMLElement;
-			if ( ctx.paginationType !== 'infinite_scroll' ) return;
+			const root = rootOf( sentinel );
+			if ( ! root || ctx.paginationType !== 'infinite_scroll' ) {
+				return undefined;
+			}
+
+			ensureContext( ctx, root );
+			const runtime = runtimeFor( root );
+			runtime.observer?.disconnect();
 
 			const observer = new IntersectionObserver(
 				( entries ) => {
-					entries.forEach( ( entry ) => {
-						if ( entry.isIntersecting && ! ctx.isLoading && ctx.page < ctx.maxPages ) {
-							const root = sentinel.closest( '.cb-product-grid' );
-							if ( root ) {
-								void refreshGrid( ctx, root as HTMLElement, ctx.page + 1, true );
-							}
-						}
-					} );
+					const visible = entries.some( ( entry ) => entry.isIntersecting );
+					if ( ! visible || runtime.busy || ctx.page >= ctx.maxPages ) {
+						return;
+					}
+					void refreshGrid( ctx, root, ctx.page + 1, true, 'none' );
 				},
 				{ rootMargin: '300px' }
 			);
 			observer.observe( sentinel );
+			runtime.observer = observer;
+
+			return () => {
+				observer.disconnect();
+				if ( runtime.observer === observer ) {
+					runtime.observer = undefined;
+				}
+			};
 		},
 	},
 } );
+
+/**
+ * The five directive-facing keys. `isLoading` / `hasError` / `announcement` /
+ * `i18n` come from Renderer::register_interactivity_state(); `isGridView` /
+ * `isAtEnd` are declared above.
+ */
+const state = ( productGridStore as unknown as { state: CbState } ).state;

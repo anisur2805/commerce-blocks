@@ -1,6 +1,10 @@
 # Dependencies
 node_modules/
 vendor/
+.claude/
+Plan.md
+Progress.md
+CLAUDE.md
 
 # Build artifacts (committed for release via zip packaging, ignored in dev)
 build/

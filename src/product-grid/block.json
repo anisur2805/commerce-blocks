@@ -23,24 +23,103 @@
   "attributes": {
     "queryType": { "type": "string", "default": "recent" },
     "number": { "type": "number", "default": 12 },
-    "categories": { "type": "array", "default": [] },
-    "tags": { "type": "array", "default": [] },
-    "include": { "type": "array", "default": [] },
-    "exclude": { "type": "array", "default": [] },
+    "categories": { "type": "array", "default": [], "items": { "type": "number" } },
+    "tags": { "type": "array", "default": [], "items": { "type": "number" } },
+    "include": { "type": "array", "default": [], "items": { "type": "number" } },
+    "exclude": { "type": "array", "default": [], "items": { "type": "number" } },
     "orderBy": { "type": "string", "default": "date" },
     "order": { "type": "string", "default": "DESC" },
     "excludeOutOfStock": { "type": "boolean", "default": false },
     "excludeNoImage": { "type": "boolean", "default": false },
     "layout": { "type": "string", "default": "grid" },
     "enableViewSwitcher": { "type": "boolean", "default": true },
-    "columns": { "type": "object", "default": { "desktop": 4, "tablet": 2, "mobile": 1 } },
+    "columns": {
+      "type": "object",
+      "default": { "desktop": 4, "tablet": 2, "mobile": 1 },
+      "properties": {
+        "desktop": { "type": "integer" },
+        "tablet": { "type": "integer" },
+        "mobile": { "type": "integer" }
+      }
+    },
     "gap": { "type": "number", "default": 24 },
     "preset": { "type": "string", "default": "classic" },
-    "display": { "type": "object", "default": { "image": true, "title": true, "price": true, "rating": true, "categories": false, "description": false, "descriptionLength": 15, "secondaryImageHover": false, "imageResolution": "woocommerce_thumbnail", "addToCart": true, "quickView": false, "wishlist": false, "compare": false } },
-    "badges": { "type": "object", "default": { "showBadge": true, "saleBadge": true, "saleBadgeText": "Sale", "newBadge": false, "newBadgeText": "New", "newBadgeDays": 30, "badgePosition": "top-left", "badgeStyle": "solid" } },
-    "hover": { "type": "object", "default": { "card": "lift", "image": "zoom", "quickActions": true } },
-    "pagination": { "type": "object", "default": { "enable": true, "type": "numbers" } },
-    "style": { "type": "object", "default": {} },
+    "display": {
+      "type": "object",
+      "default": { "image": true, "title": true, "price": true, "rating": true, "categories": false, "description": false, "descriptionLength": 15, "secondaryImageHover": false, "imageResolution": "woocommerce_thumbnail", "addToCart": true, "quickView": false, "wishlist": false, "compare": false },
+      "properties": {
+        "image": { "type": "boolean" },
+        "title": { "type": "boolean" },
+        "price": { "type": "boolean" },
+        "rating": { "type": "boolean" },
+        "categories": { "type": "boolean" },
+        "description": { "type": "boolean" },
+        "descriptionLength": { "type": "integer" },
+        "secondaryImageHover": { "type": "boolean" },
+        "imageResolution": { "type": "string" },
+        "addToCart": { "type": "boolean" },
+        "quickView": { "type": "boolean" },
+        "wishlist": { "type": "boolean" },
+        "compare": { "type": "boolean" }
+      }
+    },
+    "badges": {
+      "type": "object",
+      "default": { "showBadge": true, "saleBadge": true, "saleBadgeText": "Sale", "newBadge": false, "newBadgeText": "New", "newBadgeDays": 30, "badgePosition": "top-left", "badgeStyle": "solid" },
+      "properties": {
+        "showBadge": { "type": "boolean" },
+        "saleBadge": { "type": "boolean" },
+        "saleBadgeText": { "type": "string" },
+        "newBadge": { "type": "boolean" },
+        "newBadgeText": { "type": "string" },
+        "newBadgeDays": { "type": "integer" },
+        "badgePosition": { "type": "string" },
+        "badgeStyle": { "type": "string" }
+      }
+    },
+    "hover": {
+      "type": "object",
+      "default": { "card": "lift", "image": "zoom", "quickActions": true },
+      "properties": {
+        "card": { "type": "string" },
+        "image": { "type": "string" },
+        "quickActions": { "type": "boolean" }
+      }
+    },
+    "pagination": {
+      "type": "object",
+      "default": { "enable": true, "type": "numbers" },
+      "properties": {
+        "enable": { "type": "boolean" },
+        "type": { "type": "string" }
+      }
+    },
+    "style": {
+      "type": "object",
+      "default": {},
+      "properties": {
+        "cardBackground": { "type": "string" },
+        "cardBorderColor": { "type": "string" },
+        "cardBorderRadius": { "type": "string" },
+        "cardShadow": { "type": "string" },
+        "cardPadding": { "type": "string" },
+        "imageRadius": { "type": "string" },
+        "imageAspectRatio": { "type": "string" },
+        "titleColor": { "type": "string" },
+        "titleHoverColor": { "type": "string" },
+        "titleFontSize": { "type": "string" },
+        "priceColor": { "type": "string" },
+        "priceSaleColor": { "type": "string" },
+        "starColor": { "type": "string" },
+        "buttonBackground": { "type": "string" },
+        "buttonColor": { "type": "string" },
+        "buttonHoverBackground": { "type": "string" },
+        "buttonHoverColor": { "type": "string" },
+        "buttonRadius": { "type": "string" },
+        "badgeBackground": { "type": "string" },
+        "badgeColor": { "type": "string" }
+      }
+    },
     "enableUrlState": { "type": "boolean", "default": true }
   }
 }

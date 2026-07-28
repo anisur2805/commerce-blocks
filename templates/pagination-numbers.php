@@ -19,22 +19,7 @@ if ( $cb_max_pages <= 1 ) {
 	return;
 }
 
-/**
- * Build the list of page items: 1 … window around current … last.
- *
- * @return array<int|string> Page numbers, 'dots' for gaps.
- */
-function commerce_blocks_page_items( int $current, int $max ): array {
-	$items = array();
-	for ( $i = 1; $i <= $max; $i++ ) {
-		if ( 1 === $i || $i === $max || abs( $i - $current ) <= 1 ) {
-			$items[] = $i;
-		} elseif ( end( $items ) !== 'dots' ) {
-			$items[] = 'dots';
-		}
-	}
-	return $items;
-}
+$cb_page_items = \CommerceBlocks\Support\Pagination::page_items( $cb_current_page, $cb_max_pages );
 ?>
 <nav class="cb-pagination cb-pagination--numbers" aria-label="<?php esc_attr_e( 'Product grid pagination', 'commerce-blocks' ); ?>">
 	<ul class="cb-pagination__list">
@@ -47,7 +32,7 @@ function commerce_blocks_page_items( int $current, int $max ): array {
 			</li>
 		<?php endif; ?>
 
-		<?php foreach ( commerce_blocks_page_items( $cb_current_page, $cb_max_pages ) as $cb_item ) : ?>
+		<?php foreach ( $cb_page_items as $cb_item ) : ?>
 			<?php if ( 'dots' === $cb_item ) : ?>
 				<li aria-hidden="true"><span class="cb-pagination__dots">&hellip;</span></li>
 			<?php elseif ( (int) $cb_item === $cb_current_page ) : ?>

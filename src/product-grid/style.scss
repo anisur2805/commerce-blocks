@@ -1,63 +1,195 @@
 // Commerce Blocks — Product Grid frontend styles.
 // All themeable values read from --cb-* custom properties emitted by
 // StyleBuilder (PRD §8.3), so the stylesheet stays static and cacheable.
+//
+// Two layers of custom properties:
+//  1. `--cb-*` keys listed in StyleBuilder::STYLE_MAP — the user-override
+//     contract. Defaults for these live below; PHP only ever emits an
+//     inline override for the ones an author actually touched. Because the
+//     inline `style` attribute lands on `.cb-product-grid` itself, every
+//     default here (including the ones set inside preset classes, which
+//     also match the wrapper) is beaten by an author override. That is
+//     deliberate — preset rules never hardcode contract values on the
+//     wrapper, only on descendants where no override can exist.
+//  2. Additional `--cb-*` supporting tokens (motion, spacing, elevation)
+//     that are NOT part of the PHP contract — pure CSS craft, safe to
+//     tweak here without risk of colliding with StyleBuilder output.
 
 .cb-product-grid {
+	// ---- User-override contract (see StyleBuilder::STYLE_MAP) ----------
 	--cb-columns-desktop: 4;
 	--cb-columns-tablet: 2;
 	--cb-columns-mobile: 1;
 	--cb-grid-gap: 24px;
-	--cb-card-bg: #ffffff;
+	--cb-card-bg: #fff;
 	--cb-card-border-color: transparent;
-	--cb-card-radius: 8px;
-	--cb-card-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-	--cb-card-padding: 16px;
-	--cb-image-radius: 6px;
+	--cb-card-radius: 12px;
+	--cb-card-shadow: var(--cb-elevation-rest);
+	--cb-card-padding: 20px;
+	--cb-image-radius: 10px;
 	--cb-image-aspect-ratio: 1 / 1;
-	--cb-title-color: #1e1e1e;
-	--cb-title-hover-color: #0073aa;
-	--cb-title-font-size: 1rem;
-	--cb-price-color: #1e1e1e;
-	--cb-price-sale-color: #dd3333;
-	--cb-star-color: #f0b849;
-	--cb-button-bg: #0073aa;
-	--cb-button-color: #ffffff;
-	--cb-button-hover-bg: #005a87;
-	--cb-button-hover-color: #ffffff;
-	--cb-button-radius: 4px;
-	--cb-badge-bg: #dd3333;
-	--cb-badge-color: #ffffff;
+	--cb-title-color: #18181b;
+	--cb-title-hover-color: var(--cb-accent);
+	// Titles anchor the card, so the default sits one step above the price
+	// rather than level with it — hierarchy has to be legible before an
+	// author touches a single control.
+	--cb-title-font-size: 1.0625rem;
+	--cb-price-color: #3f3f46;
+	--cb-price-sale-color: var(--cb-accent);
+	--cb-star-color: #ca8a04;
+	--cb-button-bg: #18181b;
+	--cb-button-color: #fff;
+	--cb-button-hover-bg: #000;
+	--cb-button-hover-color: #fff;
+	--cb-button-radius: 8px;
+	--cb-badge-bg: var(--cb-accent);
+	--cb-badge-color: #fff;
+
+	// ---- Supporting tokens (craft layer, not part of the PHP contract) --
+
+	// One accent, used only where commerce meaning demands it: sale price,
+	// sale badge, title hover. Everything else is neutral. #b42318 clears
+	// 6.5:1 on white, so badge text and sale prices pass AA unaided.
+	--cb-accent: #b42318;
+	--cb-success-color: #15803d;
+	--cb-error-color: #b42318;
+
+	// Neutral ramp. --cb-subtle-color is the lightest text we ever emit and
+	// still clears 4.8:1 on white; the previous #8a8f98 measured 3.25:1 and
+	// failed AA on the filter labels.
+	--cb-muted-color: #52525b;
+	--cb-subtle-color: #71717a;
+	--cb-surface-color: #fff;
+	--cb-hairline-color: color-mix(in srgb, var(--cb-title-color) 14%, transparent);
+	--cb-subtle-bg: color-mix(in srgb, var(--cb-title-color) 5%, transparent);
+	--cb-ring-color: color-mix(in srgb, var(--cb-title-color) 7%, transparent);
+	--cb-focus-color: var(--cb-title-color);
+
+	// Elevation ramp — three steps, so rest / hover / raised are related
+	// rather than three unrelated hand-tuned shadows.
+	--cb-elevation-flat: 0 1px 2px rgba(9, 9, 11, 0.04);
+	--cb-elevation-rest: 0 1px 2px rgba(9, 9, 11, 0.04), 0 8px 20px -10px rgba(9, 9, 11, 0.14);
+	--cb-elevation-raised: 0 2px 4px rgba(9, 9, 11, 0.05), 0 18px 34px -14px rgba(9, 9, 11, 0.2);
+
+	// Motion. Short and consistent: interactions should feel immediate,
+	// only image transforms are allowed to take their time.
+	--cb-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+	--cb-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+	--cb-duration-fast: 140ms;
+	--cb-duration-base: 220ms;
+	--cb-duration-slow: 420ms;
+
+	--cb-space-2xs: 4px;
+	--cb-space-xs: 8px;
+	--cb-space-sm: 12px;
+	--cb-space-md: 16px;
+	--cb-space-lg: 24px;
+	--cb-space-xl: 32px;
+
+	// Layout tokens presets re-point rather than re-declaring rules.
+	--cb-grid-row-gap: var(--cb-grid-gap);
+	--cb-media-gap: var(--cb-space-md);
+	--cb-control-height: 40px;
 
 	position: relative;
+
+	// The block owns its own typographic baseline. Without this the theme's
+	// body size leaks in (Twenty Twenty-Five ships 22px/300) and every
+	// inherited line-box inside the card — actions row, list items, labels —
+	// is sized by something the component cannot see.
+	font-size: 1rem;
+	font-weight: 400;
+	line-height: 1.5;
+
+	// Toolbar row (filters + view switcher) sits on one line; everything
+	// else spans the full width. The catch-all keeps unknown children —
+	// e.g. markup injected through `commerce-blocks/card_classes` consumers
+	// or a template override — full-width instead of squeezed into column 2.
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	row-gap: var(--cb-space-xl);
+	column-gap: var(--cb-space-md);
+
+	> * {
+		grid-column: 1 / -1;
+		min-width: 0;
+	}
+}
+
+// Themes are not required to ship a border-box reset, and Twenty
+// Twenty-Five does not. Without this, `.cb-card__inner { height: 100%;
+// padding: 20px }` overflows its grid cell by exactly the padding + border
+// (measured: 367.8px of content inside a 325.8px cell) and rows of the
+// classic preset visibly collide. Scoped so it cannot leak into the theme.
+.cb-product-grid,
+.cb-product-grid *,
+.cb-product-grid *::before,
+.cb-product-grid *::after {
+	box-sizing: border-box;
 }
 
 // ---------------------------------------------------------------------------
 // Grid / list layout
 // ---------------------------------------------------------------------------
 
+// Single column is the baseline. The configured column counts are applied
+// only under `.cb-layout-grid`, so the Columns controls cannot affect list
+// view — or any future non-grid layout — regardless of source order.
 .cb-grid__list {
 	display: grid;
-	grid-template-columns: repeat(var(--cb-columns-desktop), minmax(0, 1fr));
-	gap: var(--cb-grid-gap);
+	grid-template-columns: minmax(0, 1fr);
+	column-gap: var(--cb-grid-gap);
+	row-gap: var(--cb-grid-row-gap);
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
-.cb-layout-list .cb-grid__list {
-	grid-template-columns: minmax(0, 1fr);
+.cb-layout-grid .cb-grid__list {
+	grid-template-columns: repeat(var(--cb-columns-desktop), minmax(0, 1fr));
 }
 
 @media (max-width: 781px) {
-	.cb-grid__list {
+
+	.cb-layout-grid .cb-grid__list {
 		grid-template-columns: repeat(var(--cb-columns-tablet), minmax(0, 1fr));
 	}
 }
 
 @media (max-width: 480px) {
-	.cb-grid__list {
+
+	.cb-layout-grid .cb-grid__list {
 		grid-template-columns: repeat(var(--cb-columns-mobile), minmax(0, 1fr));
 	}
+}
+
+.cb-layout-list .cb-card__inner {
+	flex-direction: row;
+	align-items: center;
+	gap: var(--cb-space-lg);
+}
+
+.cb-layout-list .cb-card__media {
+	// Scales with the row instead of a fixed 200px that dwarfs the text
+	// column at narrow widths and looks like a thumbnail at wide ones.
+	flex: 0 0 clamp(88px, 26%, 200px);
+	margin-bottom: 0;
+}
+
+.cb-layout-list .cb-card__content {
+	flex: 1 1 auto;
+}
+
+// In a row the action belongs directly under the price. `margin-top: auto`
+// is a grid-card device for aligning buttons across a row; in list view it
+// just strands the button at the bottom of a 200px-tall row.
+.cb-layout-list .cb-card__actions {
+	margin-top: var(--cb-space-md);
+	padding-top: 0;
+}
+
+.cb-layout-list .cb-add-to-cart {
+	flex: 0 0 auto;
 }
 
 // ---------------------------------------------------------------------------
@@ -70,58 +202,67 @@
 }
 
 .cb-card__inner {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	height: 100%;
 	background: var(--cb-card-bg);
 	border: 1px solid var(--cb-card-border-color);
 	border-radius: var(--cb-card-radius);
-	box-shadow: var(--cb-card-shadow);
+	// Layered elevation: the user's configured shadow, plus a hairline ring
+	// for edge definition on light backgrounds — additive, never replaces
+	// a shadow the author explicitly set to "none".
+	box-shadow: var(--cb-card-shadow), 0 0 0 1px var(--cb-ring-color);
 	padding: var(--cb-card-padding);
-	transition: transform 0.2s ease, box-shadow 0.2s ease;
+	transition:
+		transform var(--cb-duration-base) var(--cb-ease-out),
+		box-shadow var(--cb-duration-base) var(--cb-ease-out),
+		border-color var(--cb-duration-base) var(--cb-ease-standard);
 }
 
-.cb-card__inner--list {
-	flex-direction: row;
-	gap: var(--cb-grid-gap);
-}
-
-.cb-card__inner--list .cb-card__media {
-	flex: 0 0 200px;
-	max-width: 200px;
-}
-
-@media (max-width: 480px) {
-	.cb-card__inner--list {
-		flex-direction: column;
-	}
-
-	.cb-card__inner--list .cb-card__media {
-		flex: auto;
-		max-width: none;
-	}
-}
-
-// Hover effects (respect reduced motion).
-.cb-hover-card-lift .cb-card__inner:hover {
+// Hover effects (respect reduced motion). `:focus-within` mirrors `:hover`
+// throughout so keyboard users get the same elevation feedback a mouse
+// user gets — otherwise tabbing through a grid is completely silent.
+.cb-hover-card-lift .cb-card__inner:hover,
+.cb-hover-card-lift .cb-card__inner:focus-within {
 	transform: translateY(-3px);
-	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+	box-shadow: var(--cb-elevation-raised), 0 0 0 1px var(--cb-ring-color);
 }
 
-.cb-hover-card-zoom .cb-card__inner:hover {
-	transform: scale(1.02);
+.cb-hover-card-zoom .cb-card__inner:hover,
+.cb-hover-card-zoom .cb-card__inner:focus-within {
+	transform: scale(1.012);
+	box-shadow: var(--cb-elevation-raised), 0 0 0 1px var(--cb-ring-color);
 }
 
-.cb-hover-image-zoom .cb-card__media:hover img {
+// The image link is `aria-hidden` / `tabindex="-1"`, so image motion has to
+// key off the whole card — hovering the title or the price is still
+// hovering the product.
+.cb-hover-image-zoom .cb-card__inner:hover .cb-card__image,
+.cb-hover-image-zoom .cb-card__inner:focus-within .cb-card__image {
 	transform: scale(1.06);
 }
 
-.cb-hover-image-fade-to-secondary .cb-card__media:hover .cb-card__image:first-child {
-	opacity: 0;
+// The swap keys off the secondary image simply existing, not off the
+// `hover.image` setting. That element is rendered by the Display panel's
+// "Show secondary image on hover" toggle, but the default `hover.image` is
+// `zoom` — so gating the reveal on `.cb-hover-image-fade-to-secondary` meant
+// enabling the toggle produced a second image that stayed at opacity 0
+// forever. The secondary is absolutely positioned and `object-fit: cover`, so
+// it fully covers the primary; the primary is deliberately left visible
+// underneath rather than faded out, which would blank the card whenever a
+// product has no gallery image to swap to.
+.cb-card__inner:hover .cb-card__image--secondary,
+.cb-card__inner:focus-within .cb-card__image--secondary {
+	opacity: 1;
 }
 
-.cb-hover-image-fade-to-secondary .cb-card__media:hover .cb-card__image--secondary {
-	opacity: 1;
+// One card-wide hover signal: the title underline draws whether the pointer
+// is on the title, the image or the price.
+.cb-card__inner:hover .cb-card__title a,
+.cb-card__inner:focus-within .cb-card__title a {
+	color: var(--cb-title-hover-color);
+	background-size: 100% 1px;
 }
 
 // ---------------------------------------------------------------------------
@@ -130,32 +271,33 @@
 
 .cb-card__media {
 	position: relative;
-	margin-bottom: 12px;
+	margin-bottom: var(--cb-media-gap);
 	border-radius: var(--cb-image-radius);
 	overflow: hidden;
+	// Holds the image's footprint while it lazy-loads, so rows don't twitch.
+	background: var(--cb-subtle-bg);
 
 	a {
 		display: block;
 	}
 }
 
-.cb-card__inner--list .cb-card__media {
-	margin-bottom: 0;
-}
-
 .cb-card__image {
 	display: block;
 	width: 100%;
-	height: 100%;
+	height: auto;
 	aspect-ratio: var(--cb-image-aspect-ratio);
 	object-fit: cover;
-	border-radius: var(--cb-image-radius);
-	transition: transform 0.3s ease, opacity 0.3s ease;
+	border-radius: inherit;
+	transition:
+		transform var(--cb-duration-slow) var(--cb-ease-out),
+		opacity var(--cb-duration-base) var(--cb-ease-standard);
 }
 
 .cb-card__image--secondary {
 	position: absolute;
 	inset: 0;
+	height: 100%;
 	opacity: 0;
 }
 
@@ -163,130 +305,190 @@
 // Badges
 // ---------------------------------------------------------------------------
 
+// Anchored to `.cb-card__inner`, not `.cb-card__media` — the badge markup sits
+// outside the media block so that disabling images doesn't also remove the
+// badges. `--cb-badge-inset` therefore has to clear the card's own padding to
+// keep badges hugging the image corner; presets that zero their padding
+// override the token rather than these rules.
 .cb-card__badges {
+	--cb-badge-inset: calc(var(--cb-card-padding) + var(--cb-space-sm));
+
 	position: absolute;
-	top: 8px;
+	top: var(--cb-badge-inset);
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: var(--cb-space-2xs);
 	z-index: 1;
 }
 
 .cb-badges-pos-top-left .cb-card__badges {
-	left: 8px;
+	left: var(--cb-badge-inset);
 	align-items: flex-start;
 }
 
 .cb-badges-pos-top-right .cb-card__badges {
-	right: 8px;
+	right: var(--cb-badge-inset);
 	align-items: flex-end;
 }
 
+// These presets render a padding-less card, so the badge inset collapses to
+// the plain gutter.
+.cb-preset-overlay .cb-card__badges,
+.cb-preset-minimal .cb-card__badges {
+	--cb-badge-inset: var(--cb-space-sm);
+}
+
 .cb-card__badge {
-	display: inline-block;
-	padding: 3px 8px;
-	border-radius: 3px;
-	font-size: 0.72rem;
+	display: inline-flex;
+	align-items: center;
+	padding: 3px 9px;
+	border-radius: 999px;
+	font-size: 0.6875rem;
 	font-weight: 600;
-	line-height: 1.4;
+	line-height: 1.45;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
 	background: var(--cb-badge-bg);
 	color: var(--cb-badge-color);
+	box-shadow: 0 1px 3px rgba(9, 9, 11, 0.2);
 }
 
 .cb-card__badge--new {
-	background: #46b450;
+	background: var(--cb-success-color);
 }
 
 // Badge style variants.
 .cb-badges-outline .cb-card__badge {
-	background: transparent;
+	background: rgba(255, 255, 255, 0.92);
 	color: var(--cb-badge-bg);
-	border: 1px solid var(--cb-badge-bg);
+	box-shadow: inset 0 0 0 1.5px var(--cb-badge-bg);
+	backdrop-filter: blur(4px);
 }
 
 .cb-badges-outline .cb-card__badge--new {
-	color: #46b450;
-	border-color: #46b450;
+	color: var(--cb-success-color);
+	box-shadow: inset 0 0 0 1.5px var(--cb-success-color);
 }
 
 .cb-badges-gradient .cb-card__badge {
-	background: linear-gradient(135deg, var(--cb-badge-bg), #ff8a3c);
+	background: linear-gradient(135deg, var(--cb-badge-bg), color-mix(in srgb, var(--cb-badge-bg) 55%, #ff8a3c));
+}
+
+.cb-badges-gradient .cb-card__badge--new {
+	background: linear-gradient(135deg, var(--cb-success-color), color-mix(in srgb, var(--cb-success-color) 55%, #8bd450));
 }
 
 // ---------------------------------------------------------------------------
 // Content
 // ---------------------------------------------------------------------------
+//
+// Spacing here is grouped, not evenly distributed. Meta/title/price are one
+// unit and sit 4–6px apart; the action is a separate unit and gets 16px.
+// The previous pass mixed a 2px flex `gap` with per-element margins, which
+// meant no two vertical relationships in the card were intentional.
 
 .cb-card__content {
 	display: flex;
 	flex-direction: column;
-	flex: 1;
+	flex: 1 1 auto;
+	gap: 0;
+	min-width: 0;
 }
 
 .cb-card__categories {
-	margin-bottom: 4px;
-	font-size: 0.8rem;
-	color: #666;
+	margin: 0 0 var(--cb-space-2xs);
+	font-size: 0.6875rem;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--cb-subtle-color);
 
 	a {
 		color: inherit;
 		text-decoration: none;
+		transition: color var(--cb-duration-fast) var(--cb-ease-standard);
 
 		&:hover {
-			text-decoration: underline;
+			color: var(--cb-title-hover-color);
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--cb-focus-color);
+			outline-offset: 2px;
+			border-radius: 2px;
 		}
 	}
 }
 
 .cb-card__title {
-	margin: 0 0 6px;
+	margin: 0 0 var(--cb-space-2xs);
 	font-size: var(--cb-title-font-size);
 	font-weight: 600;
 	line-height: 1.35;
+	letter-spacing: -0.011em;
 
 	a {
 		color: var(--cb-title-color);
 		text-decoration: none;
+		// Underline drawn as a background so it can animate; `text-decoration`
+		// cannot be transitioned.
+		background-image: linear-gradient(var(--cb-title-hover-color), var(--cb-title-hover-color));
+		background-repeat: no-repeat;
+		background-position: 0 100%;
+		background-size: 0 1px;
+		transition:
+			color var(--cb-duration-fast) var(--cb-ease-standard),
+			background-size var(--cb-duration-base) var(--cb-ease-out);
 
-		&:hover,
-		&:focus {
-			color: var(--cb-title-hover-color);
+		&:focus-visible {
+			outline: 2px solid var(--cb-focus-color);
+			outline-offset: 3px;
+			border-radius: 2px;
 		}
 	}
 }
 
 .cb-card__rating {
-	margin-bottom: 6px;
-	font-size: 0.85rem;
+	margin: 0 0 var(--cb-space-2xs);
+	font-size: 0.8125rem;
+	line-height: 1.4;
 
 	.star-rating {
 		color: var(--cb-star-color);
 	}
 }
 
+// The price is supporting data, not a second headline: one step down in
+// size and weight from the title, tabular so columns of prices align, and
+// carrying the accent only when there is a sale to signal.
 .cb-card__price {
-	margin-bottom: 8px;
-	font-size: 1.05rem;
-	font-weight: 600;
+	margin: 0;
+	font-size: 0.9375rem;
+	font-weight: 500;
+	line-height: 1.5;
 	color: var(--cb-price-color);
+	font-variant-numeric: tabular-nums;
 
 	del {
-		opacity: 0.6;
+		margin-right: var(--cb-space-2xs);
+		color: var(--cb-subtle-color);
 		font-weight: 400;
-		margin-right: 6px;
+		font-size: 0.9em;
+		text-decoration-thickness: 1px;
 	}
 
 	ins {
 		text-decoration: none;
+		font-weight: 600;
 		color: var(--cb-price-sale-color);
 	}
 }
 
 .cb-card__description {
-	margin-bottom: 10px;
-	font-size: 0.88rem;
-	color: #555;
-	line-height: 1.5;
+	margin: var(--cb-space-xs) 0 0;
+	font-size: 0.875rem;
+	color: var(--cb-muted-color);
+	line-height: 1.55;
 }
 
 // ---------------------------------------------------------------------------
@@ -296,44 +498,86 @@
 .cb-card__actions {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: var(--cb-space-xs);
+	// `auto` aligns buttons across a row of unequal cards; the padding is the
+	// deliberate gap between the text group and the action.
 	margin-top: auto;
+	padding-top: var(--cb-space-md);
 }
 
 .cb-add-to-cart {
+	position: relative;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	gap: 6px;
-	padding: 8px 16px;
+	flex: 1 1 auto;
+	min-height: var(--cb-control-height);
+	padding: 0 18px;
 	background: var(--cb-button-bg);
 	color: var(--cb-button-color);
 	border: none;
 	border-radius: var(--cb-button-radius);
-	font-size: 0.88rem;
-	font-weight: 500;
+	font-family: inherit;
+	font-size: 0.875rem;
+	font-weight: 600;
+	line-height: 1.2;
 	text-decoration: none;
+	text-align: center;
 	cursor: pointer;
-	transition: background-color 0.2s ease;
+	transition:
+		background-color var(--cb-duration-base) var(--cb-ease-standard),
+		color var(--cb-duration-base) var(--cb-ease-standard),
+		transform var(--cb-duration-fast) var(--cb-ease-out),
+		box-shadow var(--cb-duration-base) var(--cb-ease-standard);
 
 	&:hover,
 	&:focus {
 		background: var(--cb-button-hover-bg);
 		color: var(--cb-button-hover-color);
+		box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--cb-button-bg) 70%, transparent);
+	}
+
+	&:active {
+		transform: scale(0.98);
 	}
 
 	&:focus-visible {
-		outline: 2px solid var(--cb-button-bg);
+		outline: 2px solid var(--cb-focus-color);
 		outline-offset: 2px;
 	}
 
-	&:disabled {
-		opacity: 0.7;
+	&:disabled,
+	&[aria-busy="true"] {
+		opacity: 0.75;
 		cursor: progress;
+		transform: none;
+	}
+
+	&[aria-busy="true"] .cb-add-to-cart__label::before {
+		content: "";
+		display: inline-block;
+		width: 12px;
+		height: 12px;
+		margin-right: 6px;
+		vertical-align: -2px;
+		border-radius: 50%;
+		border: 2px solid currentcolor;
+		border-top-color: transparent;
+		opacity: 0.85;
+		animation: cb-spin 0.7s linear infinite;
 	}
 
 	&.is-added {
-		background: #46b450;
+		background: var(--cb-success-color);
+		color: #fff;
+	}
+
+	&.is-added .cb-add-to-cart__label::before {
+		content: "✓";
+		display: inline-block;
+		margin-right: 4px;
+		font-weight: 700;
 	}
 }
 
@@ -341,107 +585,319 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 32px;
-	height: 32px;
+	flex: 0 0 auto;
+	width: var(--cb-control-height);
+	height: var(--cb-control-height);
 	padding: 0;
-	background: transparent;
-	border: 1px solid #ddd;
+	background: var(--cb-surface-color);
+	border: 1px solid var(--cb-hairline-color);
 	border-radius: var(--cb-button-radius);
-	color: #555;
+	color: var(--cb-muted-color);
 	cursor: pointer;
+	transition:
+		color var(--cb-duration-fast) var(--cb-ease-standard),
+		border-color var(--cb-duration-fast) var(--cb-ease-standard),
+		background-color var(--cb-duration-fast) var(--cb-ease-standard),
+		transform var(--cb-duration-fast) var(--cb-ease-out);
 
 	&:hover {
-		border-color: var(--cb-button-bg);
-		color: var(--cb-button-bg);
+		border-color: color-mix(in srgb, var(--cb-title-color) 45%, transparent);
+		background: var(--cb-subtle-bg);
+		color: var(--cb-title-color);
+	}
+
+	&:active {
+		transform: scale(0.96);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--cb-focus-color);
+		outline-offset: 2px;
 	}
 
 	&[aria-disabled="true"] {
 		opacity: 0.45;
 		cursor: not-allowed;
 	}
+
+	&[aria-disabled="true"]:hover {
+		border-color: var(--cb-hairline-color);
+		background: var(--cb-surface-color);
+		color: var(--cb-muted-color);
+	}
+}
+
+// Self-contained icon glyphs (mask-image) so the view switcher and card
+// actions render correctly even when the frontend hasn't enqueued
+// wp-admin's dashicons font — no PHP/markup changes needed, these hook
+// onto the existing `.dashicons-*` classes emitted server-side.
+%cb-icon-mask {
+	display: inline-block;
+	width: 18px;
+	height: 18px;
+	background-color: currentcolor;
+	mask-repeat: no-repeat;
+	mask-position: center;
+	mask-size: contain;
+	-webkit-mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	-webkit-mask-size: contain;
+}
+
+.dashicons-grid-view {
+
+	@extend %cb-icon-mask;
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z'/%3E%3C/svg%3E");
+	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z'/%3E%3C/svg%3E");
+}
+
+.dashicons-list-view {
+
+	@extend %cb-icon-mask;
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h16v2H4v-2z'/%3E%3C/svg%3E");
+	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h16v2H4v-2z'/%3E%3C/svg%3E");
+}
+
+.dashicons-visibility {
+
+	@extend %cb-icon-mask;
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 5c-6 0-10 7-10 7s4 7 10 7 10-7 10-7-4-7-10-7zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'/%3E%3C/svg%3E");
+	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 5c-6 0-10 7-10 7s4 7 10 7 10-7 10-7-4-7-10-7zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'/%3E%3C/svg%3E");
+}
+
+.dashicons-heart {
+
+	@extend %cb-icon-mask;
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7.5-4.6-10-9.3C.5 8.3 2.4 5 5.7 5c2 0 3.4 1 4.3 2.4C10.9 6 12.3 5 14.3 5c3.3 0 5.2 3.3 3.7 6.7C19.5 16.4 12 21 12 21z'/%3E%3C/svg%3E");
+	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7.5-4.6-10-9.3C.5 8.3 2.4 5 5.7 5c2 0 3.4 1 4.3 2.4C10.9 6 12.3 5 14.3 5c3.3 0 5.2 3.3 3.7 6.7C19.5 16.4 12 21 12 21z'/%3E%3C/svg%3E");
+}
+
+.dashicons-columns {
+
+	@extend %cb-icon-mask;
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4h5v16H4V4zm11 0h5v16h-5V4zM10 4h4v16h-4V4z'/%3E%3C/svg%3E");
+	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4h5v16H4V4zm11 0h5v16h-5V4zM10 4h4v16h-4V4z'/%3E%3C/svg%3E");
 }
 
 // ---------------------------------------------------------------------------
-// View switcher
+// Toolbar — view switcher + filters
 // ---------------------------------------------------------------------------
+//
+// The switcher and the filters bar are siblings in the DOM but read as one
+// control band: switcher pinned to the end of the first toolbar row, filters
+// filling the rest. They are separated from the products by whitespace
+// alone — the previous filled, bordered panel competed with the product
+// cards for attention and was the heaviest object on the page.
 
 .cb-view-switcher {
-	display: flex;
-	gap: 4px;
-	margin-bottom: 16px;
+	grid-column: 2;
+	grid-row: 1;
+	align-self: end;
+	justify-self: end;
+	display: inline-flex;
+	gap: 2px;
+	padding: 3px;
+	background: var(--cb-subtle-bg);
+	border-radius: calc(var(--cb-button-radius) + 4px);
 }
 
 .cb-view-switcher__button {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 36px;
-	height: 36px;
+	width: 38px;
+	height: 34px;
 	padding: 0;
-	background: #fff;
-	border: 1px solid #ddd;
-	border-radius: 4px;
-	color: #555;
+	background: transparent;
+	border: none;
+	border-radius: var(--cb-button-radius);
+	color: var(--cb-muted-color);
 	cursor: pointer;
+	transition:
+		background-color var(--cb-duration-fast) var(--cb-ease-standard),
+		color var(--cb-duration-fast) var(--cb-ease-standard),
+		box-shadow var(--cb-duration-fast) var(--cb-ease-standard);
+
+	&:hover {
+		color: var(--cb-title-color);
+	}
 
 	&.is-active {
-		background: var(--cb-button-bg);
-		border-color: var(--cb-button-bg);
-		color: #fff;
+		background: var(--cb-surface-color);
+		color: var(--cb-title-color);
+		box-shadow: var(--cb-elevation-flat);
 	}
 
 	&:focus-visible {
-		outline: 2px solid var(--cb-button-bg);
+		outline: 2px solid var(--cb-focus-color);
 		outline-offset: 2px;
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Filters bar
-// ---------------------------------------------------------------------------
-
 .cb-filters-bar {
+	grid-column: 1;
+	grid-row: 1;
 	display: flex;
 	flex-wrap: wrap;
-	gap: 12px;
 	align-items: flex-end;
-	margin-bottom: 20px;
+	gap: var(--cb-space-sm) var(--cb-space-md);
 }
 
+// Every field can grow, so a wrapped row fills its line instead of leaving
+// the dead space the previous fixed-width fields produced.
 .cb-filters-bar__field {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 6px;
+	flex: 1 1 150px;
+	min-width: 0;
 
 	label {
-		font-size: 0.8rem;
-		font-weight: 600;
-		color: #444;
+		font-size: 0.75rem;
+		font-weight: 500;
+		line-height: 1.3;
+		letter-spacing: normal;
+		color: var(--cb-muted-color);
 	}
 
 	input,
 	select {
-		padding: 6px 10px;
-		border: 1px solid #ccc;
-		border-radius: 4px;
-		font-size: 0.9rem;
-		background: #fff;
+		width: 100%;
+		height: var(--cb-control-height);
+		margin: 0;
+		padding: 0 12px;
+		border: 1px solid var(--cb-hairline-color);
+		border-radius: var(--cb-button-radius);
+		font-family: inherit;
+		font-size: 0.875rem;
+		line-height: 1.2;
+		color: var(--cb-title-color);
+		background: var(--cb-surface-color);
+		transition:
+			border-color var(--cb-duration-fast) var(--cb-ease-standard),
+			box-shadow var(--cb-duration-fast) var(--cb-ease-standard);
+
+		&::placeholder {
+			color: var(--cb-subtle-color);
+		}
+
+		&:hover {
+			border-color: color-mix(in srgb, var(--cb-title-color) 30%, transparent);
+		}
+
+		&:focus,
+		&:focus-visible {
+			outline: none;
+			border-color: var(--cb-focus-color);
+			box-shadow: 0 0 0 3px color-mix(in srgb, var(--cb-focus-color) 14%, transparent);
+		}
 	}
 
-	&--price input {
-		width: 90px;
+	select {
+		appearance: none;
+		padding-right: 34px;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2371717a' stroke-width='1.6'%3E%3Cpath d='M5.5 7.5l4.5 4.5 4.5-4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+		background-repeat: no-repeat;
+		background-position: right 11px center;
+		background-size: 14px;
 	}
 
-	&--search input {
-		min-width: 180px;
+	&--price {
+		flex: 1 1 104px;
 	}
 
-	&--checkbox label {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		font-weight: 400;
-		padding-top: 22px;
+	&--search {
+		position: relative;
+		flex: 2 1 200px;
+
+		input {
+			padding-left: 36px;
+		}
+
+		&::before {
+			content: "";
+			position: absolute;
+			left: 12px;
+			bottom: calc((var(--cb-control-height) - 16px) / 2);
+			width: 16px;
+			height: 16px;
+			background-color: var(--cb-subtle-color);
+			mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 4a6 6 0 1 0 3.76 10.66l4.79 4.79 1.41-1.41-4.79-4.79A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z'/%3E%3C/svg%3E") no-repeat center / contain;
+			-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 4a6 6 0 1 0 3.76 10.66l4.79 4.79 1.41-1.41-4.79-4.79A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z'/%3E%3C/svg%3E") no-repeat center / contain;
+			pointer-events: none;
+		}
+	}
+
+	// A bare checkbox floating beside bordered inputs never sits on the same
+	// optical baseline. Rendering it as a control-height chip gives the
+	// toolbar a single horizontal rhythm and a real hit target.
+	&--checkbox {
+		flex: 0 0 auto;
+		flex-direction: row;
+
+		label {
+			display: flex;
+			align-items: center;
+			gap: var(--cb-space-xs);
+			height: var(--cb-control-height);
+			padding: 0 14px;
+			border: 1px solid var(--cb-hairline-color);
+			border-radius: var(--cb-button-radius);
+			background: var(--cb-surface-color);
+			font-size: 0.875rem;
+			font-weight: 500;
+			color: var(--cb-title-color);
+			white-space: nowrap;
+			cursor: pointer;
+			transition:
+				border-color var(--cb-duration-fast) var(--cb-ease-standard),
+				background-color var(--cb-duration-fast) var(--cb-ease-standard);
+
+			&:hover {
+				border-color: color-mix(in srgb, var(--cb-title-color) 30%, transparent);
+			}
+
+			&:has(input:checked) {
+				border-color: var(--cb-title-color);
+				background: var(--cb-subtle-bg);
+			}
+
+			&:has(input:focus-visible) {
+				outline: 2px solid var(--cb-focus-color);
+				outline-offset: 2px;
+			}
+		}
+
+		input[type="checkbox"] {
+			width: 16px;
+			height: 16px;
+			min-height: 0;
+			padding: 0;
+			border: 0;
+			accent-color: var(--cb-button-bg);
+			cursor: pointer;
+		}
+	}
+}
+
+// Below the toolbar's comfortable width the switcher gets its own line, in
+// DOM order, rather than crushing the filter fields into single columns.
+@media (max-width: 600px) {
+
+	.cb-product-grid {
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: var(--cb-space-lg);
+	}
+
+	.cb-view-switcher {
+		grid-column: 1;
+		grid-row: auto;
+		justify-self: start;
+	}
+
+	.cb-filters-bar {
+		grid-column: 1;
+		grid-row: auto;
 	}
 }
 
@@ -449,16 +905,12 @@
 // Pagination
 // ---------------------------------------------------------------------------
 
-.cb-pagination {
-	margin-top: 24px;
-}
-
 .cb-pagination__list {
 	display: flex;
 	justify-content: center;
 	align-items: center;
 	flex-wrap: wrap;
-	gap: 6px;
+	gap: var(--cb-space-2xs);
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -469,25 +921,39 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	min-width: 36px;
-	height: 36px;
-	padding: 0 10px;
-	border: 1px solid #ddd;
-	border-radius: 4px;
-	background: #fff;
-	color: #333;
-	font-size: 0.9rem;
+	min-width: var(--cb-control-height);
+	height: var(--cb-control-height);
+	padding: 0 12px;
+	border: 1px solid transparent;
+	border-radius: var(--cb-button-radius);
+	background: transparent;
+	color: var(--cb-title-color);
+	font-family: inherit;
+	font-size: 0.875rem;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
 	text-decoration: none;
 	cursor: pointer;
+	transition:
+		background-color var(--cb-duration-fast) var(--cb-ease-standard),
+		border-color var(--cb-duration-fast) var(--cb-ease-standard),
+		color var(--cb-duration-fast) var(--cb-ease-standard);
 }
 
 .cb-pagination__button {
+	border-color: var(--cb-hairline-color);
+
 	&:hover {
-		background: #f0f0f0;
+		border-color: color-mix(in srgb, var(--cb-title-color) 45%, transparent);
+		background: var(--cb-subtle-bg);
+	}
+
+	&:active {
+		background: color-mix(in srgb, var(--cb-title-color) 9%, transparent);
 	}
 
 	&:focus-visible {
-		outline: 2px solid var(--cb-button-bg);
+		outline: 2px solid var(--cb-focus-color);
 		outline-offset: 2px;
 	}
 }
@@ -495,34 +961,50 @@
 .cb-pagination__current {
 	background: var(--cb-button-bg);
 	border-color: var(--cb-button-bg);
-	color: #fff;
+	color: var(--cb-button-color);
 	font-weight: 600;
 }
 
 .cb-pagination__dots {
-	padding: 0 4px;
-	color: #999;
+	padding: 0 6px;
+	color: var(--cb-subtle-color);
 }
 
 .cb-load-more {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 8px;
-	margin-top: 24px;
+	gap: var(--cb-space-xs);
 }
 
 .cb-load-more__button {
-	padding: 10px 28px;
-	background: var(--cb-button-bg);
-	color: var(--cb-button-color);
-	border: none;
+	min-height: var(--cb-control-height);
+	padding: 0 28px;
+	background: transparent;
+	color: var(--cb-title-color);
+	border: 1px solid var(--cb-hairline-color);
 	border-radius: var(--cb-button-radius);
-	font-size: 0.95rem;
+	font-family: inherit;
+	font-size: 0.9375rem;
+	font-weight: 600;
 	cursor: pointer;
+	transition:
+		background-color var(--cb-duration-fast) var(--cb-ease-standard),
+		border-color var(--cb-duration-fast) var(--cb-ease-standard),
+		transform var(--cb-duration-fast) var(--cb-ease-out);
 
 	&:hover {
-		background: var(--cb-button-hover-bg);
+		border-color: color-mix(in srgb, var(--cb-title-color) 45%, transparent);
+		background: var(--cb-subtle-bg);
+	}
+
+	&:active {
+		transform: scale(0.98);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--cb-focus-color);
+		outline-offset: 2px;
 	}
 }
 
@@ -537,55 +1019,107 @@
 
 .cb-empty-state,
 .cb-error-state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--cb-space-sm);
 	text-align: center;
-	padding: 40px 16px;
-	color: #555;
+	padding: 56px var(--cb-space-md);
+	color: var(--cb-muted-color);
+	border: 1px dashed var(--cb-hairline-color);
+	border-radius: var(--cb-card-radius);
+
+	p {
+		margin: 0;
+		font-size: 0.9375rem;
+	}
+}
+
+.cb-empty-state::before,
+.cb-error-state::before {
+	content: "";
+	width: 36px;
+	height: 36px;
+	background-color: var(--cb-subtle-color);
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h16l-1.4 12.1a2 2 0 0 1-2 1.9H7.4a2 2 0 0 1-2-1.9L4 7zm3-3h10l1 3H6l1-3z'/%3E%3C/svg%3E") no-repeat center / contain;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h16l-1.4 12.1a2 2 0 0 1-2 1.9H7.4a2 2 0 0 1-2-1.9L4 7zm3-3h10l1 3H6l1-3z'/%3E%3C/svg%3E") no-repeat center / contain;
 }
 
 .cb-error-state {
-	color: var(--cb-price-sale-color);
+	color: var(--cb-error-color);
+	border-style: solid;
+	border-color: color-mix(in srgb, var(--cb-error-color) 25%, var(--cb-hairline-color));
+}
+
+.cb-error-state::before {
+	background-color: var(--cb-error-color);
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 1 21h22L12 2zm0 6.5 6.9 11.5H5.1L12 8.5zM11 11h2v4h-2v-4zm0 5.5h2v2h-2v-2z'/%3E%3C/svg%3E");
+	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 1 21h22L12 2zm0 6.5 6.9 11.5H5.1L12 8.5zM11 11h2v4h-2v-4zm0 5.5h2v2h-2v-2z'/%3E%3C/svg%3E");
 }
 
 .cb-error-state__retry {
-	margin-top: 8px;
-	padding: 8px 20px;
+	margin-top: var(--cb-space-2xs);
+	min-height: var(--cb-control-height);
+	padding: 0 24px;
 	background: var(--cb-button-bg);
 	color: var(--cb-button-color);
 	border: none;
 	border-radius: var(--cb-button-radius);
+	font-family: inherit;
+	font-size: 0.875rem;
+	font-weight: 600;
 	cursor: pointer;
+	transition:
+		background-color var(--cb-duration-fast) var(--cb-ease-standard),
+		transform var(--cb-duration-fast) var(--cb-ease-out);
+
+	&:hover {
+		background: var(--cb-button-hover-bg);
+	}
+
+	&:active {
+		transform: scale(0.98);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--cb-focus-color);
+		outline-offset: 2px;
+	}
 }
 
-// Loading overlay.
+// Loading. One idea, not two: the grid fades back and stops accepting
+// clicks, and a single spinner marks the wait. The scrim is mixed from the
+// card background so it still reads correctly if an author themes the block
+// dark.
 .cb-grid {
 	position: relative;
 	min-height: 80px;
 }
 
-.cb-grid.cb-is-loading::after {
+.cb-grid.cb-is-loading .cb-grid__list {
+	opacity: 0.45;
+	pointer-events: none;
+	transition: opacity var(--cb-duration-base) var(--cb-ease-standard);
+}
+
+.cb-grid.cb-is-loading::after,
+.cb-grid[aria-busy="true"]::after {
 	content: "";
 	position: absolute;
-	inset: 0;
-	background: rgba(255, 255, 255, 0.65);
+	top: 0;
+	left: 50%;
+	width: 26px;
+	height: 26px;
+	margin-left: -13px;
+	border: 2px solid var(--cb-hairline-color);
+	border-top-color: var(--cb-button-bg);
+	border-radius: 50%;
+	animation: cb-spin 0.7s linear infinite;
 	z-index: 2;
 }
 
-.cb-grid[aria-busy="true"]::before {
-	content: "";
-	position: absolute;
-	top: 50%;
-	left: 50%;
-	width: 28px;
-	height: 28px;
-	margin: -14px 0 0 -14px;
-	border: 3px solid #ddd;
-	border-top-color: var(--cb-button-bg);
-	border-radius: 50%;
-	animation: cb-spin 0.8s linear infinite;
-	z-index: 3;
-}
-
 @keyframes cb-spin {
+
 	to {
 		transform: rotate(360deg);
 	}
@@ -594,36 +1128,198 @@
 // ---------------------------------------------------------------------------
 // Presets
 // ---------------------------------------------------------------------------
+//
+// Each preset should read as a genuinely distinct visual language, not just
+// a structural rearrangement — classic (default) is a clean, airy card;
+// overlay is a bold editorial image-first tile; minimal is a quiet,
+// typography-led layout with no card chrome.
 
-.cb-preset-overlay .cb-card__inner {
-	padding: 0;
+// Classic — refine the default card with an accent underline that resolves
+// on hover. `overflow: hidden` is what lets the underline clip to the
+// card's radius.
+.cb-preset-classic .cb-card__inner {
 	overflow: hidden;
 }
 
+.cb-preset-classic .cb-card__inner::after {
+	content: "";
+	position: absolute;
+	inset: auto 0 0 0;
+	height: 3px;
+	background: var(--cb-accent);
+	transform: scaleX(0);
+	transform-origin: left;
+	transition: transform var(--cb-duration-base) var(--cb-ease-out);
+}
+
+.cb-preset-classic .cb-card__inner:hover::after,
+.cb-preset-classic .cb-card__inner:focus-within::after {
+	transform: scaleX(1);
+}
+
+// Overlay — image-first editorial tile, content pinned to the bottom over a
+// scrim. Scoped to grid layout because the absolutely-positioned media has
+// no meaning in a horizontal list row.
+.cb-preset-overlay {
+	// Near-black focus rings vanish against a photograph.
+	--cb-focus-color: #fff;
+	--cb-media-gap: 0;
+}
+
+// Shared across layouts: the preset's identity is "content over image", which
+// is as meaningful in a full-bleed list row as in a tile. Only the geometry
+// below is layout-specific — previously the whole preset was scoped to
+// `.cb-layout-grid`, so in list view overlay silently rendered as classic.
+.cb-preset-overlay .cb-card__inner {
+	position: relative;
+	flex-direction: column;
+	gap: 0;
+	padding: 0;
+	overflow: hidden;
+	justify-content: flex-end;
+}
+
+// Ratio rather than a fixed min-height, so the tile keeps its proportions
+// at 2, 3, 4 or 5 columns instead of turning into a letterbox.
+.cb-preset-overlay.cb-layout-grid .cb-card__inner {
+	aspect-ratio: 3 / 4;
+	min-height: 240px;
+}
+
+// A list row spans the full width, so a portrait ratio would be absurd —
+// height is bounded directly instead.
+.cb-preset-overlay.cb-layout-list .cb-card__inner {
+	min-height: 260px;
+}
+
 .cb-preset-overlay .cb-card__media {
-	margin-bottom: 0;
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	border-radius: inherit;
+}
+
+// The base rule gives the image a 1:1 ratio; here it has to fill whatever
+// the tile is. Without this the image stopped short of the tile's bottom
+// edge and the scrim rendered over empty background.
+//
+// Positioned rather than sized with `height: 100%`: the template wraps the
+// image in a permalink `<a>`, and a percentage height against that auto-height
+// link has no definite basis — Chrome resolved it to 1500px, so `object-fit`
+// scaled a 300px thumbnail 5x and every tile rendered as a blurred close-up.
+// Absolute positioning resolves against `.cb-card__media` and skips the link.
+.cb-preset-overlay .cb-card__media a {
+	position: static;
+	height: 100%;
+}
+
+.cb-preset-overlay .cb-card__image {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	aspect-ratio: auto;
+	object-fit: cover;
+	border-radius: 0;
+}
+
+// The scrim belongs to the media, not the text block: it must cover a fixed
+// share of the image regardless of how tall the content happens to be, or
+// pale product photography leaves white text unreadable.
+.cb-preset-overlay .cb-card__media::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: linear-gradient(
+		to top,
+		rgba(9, 9, 11, 0.86) 0%,
+		rgba(9, 9, 11, 0.58) 26%,
+		rgba(9, 9, 11, 0.12) 52%,
+		rgba(9, 9, 11, 0) 72%
+	);
 }
 
 .cb-preset-overlay .cb-card__content {
-	position: absolute;
-	inset: auto 0 0 0;
-	padding: 14px;
-	background: linear-gradient(to top, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0));
+	position: relative;
+	z-index: 1;
+	flex: 0 0 auto;
+	padding: var(--cb-space-lg);
 	color: #fff;
 }
 
-.cb-preset-overlay .cb-card__inner {
-	position: relative;
-	min-height: 260px;
+.cb-preset-overlay .cb-card__categories {
+	color: rgba(255, 255, 255, 0.78);
 }
 
 .cb-preset-overlay .cb-card__title a {
 	color: #fff;
-	--cb-title-color: #fff;
+	background-image: linear-gradient(#fff, #fff);
+}
+
+.cb-preset-overlay .cb-card__inner:hover .cb-card__title a,
+.cb-preset-overlay .cb-card__inner:focus-within .cb-card__title a {
+	color: #fff;
 }
 
 .cb-preset-overlay .cb-card__price {
+	color: rgba(255, 255, 255, 0.92);
+}
+
+.cb-preset-overlay .cb-card__price del {
+	color: rgba(255, 255, 255, 0.6);
+}
+
+.cb-preset-overlay .cb-card__price ins {
 	color: #fff;
+}
+
+.cb-preset-overlay .cb-card__description {
+	color: rgba(255, 255, 255, 0.85);
+}
+
+.cb-preset-overlay .cb-card__actions {
+	padding-top: var(--cb-space-sm);
+}
+
+.cb-preset-overlay .cb-add-to-cart {
+	background: rgba(255, 255, 255, 0.96);
+	color: #18181b;
+}
+
+.cb-preset-overlay .cb-add-to-cart:hover,
+.cb-preset-overlay .cb-add-to-cart:focus {
+	background: #fff;
+	color: #18181b;
+	box-shadow: 0 6px 16px -8px rgba(9, 9, 11, 0.5);
+}
+
+.cb-preset-overlay .cb-card__action {
+	background: rgba(255, 255, 255, 0.16);
+	border-color: rgba(255, 255, 255, 0.4);
+	color: #fff;
+	backdrop-filter: blur(6px);
+}
+
+.cb-preset-overlay .cb-card__action:hover {
+	border-color: #fff;
+	color: #18181b;
+	background: rgba(255, 255, 255, 0.9);
+}
+
+.cb-preset-overlay .cb-card__badges {
+	z-index: 2;
+}
+
+// Minimal — no card chrome, generous whitespace, understated type-led
+// presentation; add-to-cart reads as a text link rather than a button.
+.cb-preset-minimal {
+	// With no card edges, columns are separated by the gap but rows are only
+	// separated by whitespace that also has to out-rank the 12px gap between
+	// an image and its own caption. Rows therefore get more room than
+	// columns; both still scale from the author's --cb-grid-gap.
+	--cb-grid-row-gap: calc(var(--cb-grid-gap) * 1.5);
+	--cb-media-gap: var(--cb-space-sm);
 }
 
 .cb-preset-minimal .cb-card__inner {
@@ -633,8 +1329,64 @@
 	padding: 0;
 }
 
-.cb-preset-minimal .cb-card__image {
-	border-radius: 0;
+.cb-preset-minimal .cb-card__inner:hover,
+.cb-preset-minimal .cb-card__inner:focus-within {
+	box-shadow: none;
+}
+
+.cb-preset-minimal .cb-card__badge {
+	border-radius: 3px;
+	text-transform: none;
+	letter-spacing: 0.01em;
+	box-shadow: none;
+}
+
+.cb-preset-minimal .cb-card__actions {
+	padding-top: var(--cb-space-sm);
+}
+
+.cb-preset-minimal .cb-add-to-cart {
+	flex: 0 0 auto;
+	min-height: 0;
+	padding: 0;
+	background: transparent;
+	color: var(--cb-title-color);
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 4px;
+	text-decoration-thickness: 1px;
+	text-decoration-color: color-mix(in srgb, var(--cb-title-color) 30%, transparent);
+	transition:
+		color var(--cb-duration-fast) var(--cb-ease-standard),
+		text-decoration-color var(--cb-duration-fast) var(--cb-ease-standard);
+}
+
+.cb-preset-minimal .cb-add-to-cart:hover,
+.cb-preset-minimal .cb-add-to-cart:focus {
+	background: transparent;
+	color: var(--cb-title-hover-color);
+	text-decoration-color: currentcolor;
+	box-shadow: none;
+}
+
+.cb-preset-minimal .cb-add-to-cart.is-added {
+	background: transparent;
+	color: var(--cb-success-color);
+	text-decoration-color: currentcolor;
+}
+
+.cb-preset-minimal .cb-add-to-cart:active {
+	transform: none;
+}
+
+// A borderless row needs a rule between items; a carded row already has one.
+.cb-preset-minimal.cb-layout-list .cb-card + .cb-card {
+	border-top: 1px solid var(--cb-hairline-color);
+	padding-top: var(--cb-grid-gap);
+}
+
+.cb-preset-minimal.cb-layout-list .cb-grid__list {
+	row-gap: var(--cb-grid-gap);
 }
 
 // ---------------------------------------------------------------------------
@@ -654,20 +1406,49 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.cb-card__inner,
-	.cb-card__image,
-	.cb-add-to-cart {
-		transition: none;
+
+	.cb-product-grid,
+	.cb-product-grid *,
+	.cb-product-grid *::before,
+	.cb-product-grid *::after {
+		transition-duration: 1ms !important;
+		animation-duration: 1ms !important;
+		animation-iteration-count: 1 !important;
 	}
 
+	// Suppress the movement itself, not just its duration — a lift or a zoom
+	// that snaps into place is still motion.
 	.cb-hover-card-lift .cb-card__inner:hover,
+	.cb-hover-card-lift .cb-card__inner:focus-within,
 	.cb-hover-card-zoom .cb-card__inner:hover,
-	.cb-hover-image-zoom .cb-card__media:hover img {
+	.cb-hover-card-zoom .cb-card__inner:focus-within,
+	.cb-hover-image-zoom .cb-card__inner:hover .cb-card__image,
+	.cb-hover-image-zoom .cb-card__inner:focus-within .cb-card__image,
+	.cb-add-to-cart:active,
+	.cb-card__action:active,
+	.cb-load-more__button:active,
+	.cb-error-state__retry:active,
+	.cb-pagination__button:active {
 		transform: none;
 	}
 
-	.cb-grid[aria-busy="true"]::before {
-		animation: none;
-		border-top-color: #999;
+	.cb-preset-classic .cb-card__inner::after {
+		transition: none;
+		transform: scaleX(1);
+		opacity: 0;
+	}
+
+	.cb-preset-classic .cb-card__inner:hover::after,
+	.cb-preset-classic .cb-card__inner:focus-within::after {
+		opacity: 1;
+	}
+
+	// The spinners are the one place motion carries information, so they keep
+	// running — just slowly enough not to flicker.
+	.cb-grid.cb-is-loading::after,
+	.cb-grid[aria-busy="true"]::after,
+	.cb-add-to-cart[aria-busy="true"] .cb-add-to-cart__label::before {
+		animation-duration: 1.6s !important;
+		animation-iteration-count: infinite !important;
 	}
 }

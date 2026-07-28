@@ -4,8 +4,8 @@
  * Inspector panels: Query, Layout, Display, Badges, Style, Pagination (PRD §8.8).
  * Preview via ServerSideRender so authors see real products.
  */
-import { useEffect, useState } from '@wordpress/element';
-import { InspectorControls, useBlockProps } from '@wordpress/block-editor';
+import { useEffect, useRef, useState } from '@wordpress/element';
+import { InspectorControls, useBlockProps, useSettings } from '@wordpress/block-editor';
 import ServerSideRender from '@wordpress/server-side-render';
 import {
 	BaseControl,
@@ -18,6 +18,7 @@ import {
 	Spinner,
 	TextControl,
 	ToggleControl,
+	__experimentalUnitControl as UnitControl,
 } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
 import apiFetch from '@wordpress/api-fetch';
@@ -103,13 +104,65 @@ const ASPECT_RATIO_OPTIONS = [
 	{ value: 'auto', label: __( 'Natural', 'commerce-blocks' ) },
 ];
 
+/**
+ * Shadow presets.
+ *
+ * Values must survive StyleBuilder::sanitize_style_value(), which strips
+ * parentheses before matching — an `rgba(…)` preset came out the other side as
+ * `rgba0, 0, 0, 0.12`, which is invalid inside `box-shadow: var(--cb-card-shadow), …`
+ * and silently blanked the card shadow instead of changing it. Eight-digit hex
+ * carries the same alpha with no parentheses.
+ */
 const SHADOW_OPTIONS = [
 	{ value: '', label: __( 'Default', 'commerce-blocks' ) },
 	{ value: 'none', label: __( 'None', 'commerce-blocks' ) },
-	{ value: '0 1px 3px rgba(0, 0, 0, 0.1)', label: __( 'Soft', 'commerce-blocks' ) },
-	{ value: '0 4px 12px rgba(0, 0, 0, 0.12)', label: __( 'Medium', 'commerce-blocks' ) },
-	{ value: '0 8px 24px rgba(0, 0, 0, 0.16)', label: __( 'Strong', 'commerce-blocks' ) },
+	{ value: '0 1px 3px #0000001a', label: __( 'Soft', 'commerce-blocks' ) },
+	{ value: '0 4px 12px #0000001f', label: __( 'Medium', 'commerce-blocks' ) },
+	{ value: '0 8px 24px #00000029', label: __( 'Strong', 'commerce-blocks' ) },
 ];
+
+/**
+ * Units accepted by StyleBuilder's dimension sanitizer. Anything else — a bare
+ * `8`, or `vw` — is dropped server-side, so the control must not be able to
+ * produce it.
+ */
+const CSS_UNITS = [
+	{ value: 'px', label: 'px', default: 0 },
+	{ value: 'rem', label: 'rem', default: 0 },
+	{ value: 'em', label: 'em', default: 0 },
+	{ value: '%', label: '%', default: 0 },
+];
+
+/**
+ * Attributes whose change forces a fresh product query on the server.
+ *
+ * Everything else only re-skins markup the server already has cached warm, so
+ * it does not deserve the same waiting period. See the debounce below.
+ */
+const QUERY_ATTRIBUTES = new Set( [
+	'queryType',
+	'number',
+	'categories',
+	'tags',
+	'include',
+	'exclude',
+	'orderBy',
+	'order',
+	'excludeOutOfStock',
+	'excludeNoImage',
+] );
+
+/** Hold a query change until the author stops fiddling with it. */
+const QUERY_DEBOUNCE_MS = 400;
+
+/**
+ * Presentation changes (colours, toggles, spacing) go straight through.
+ *
+ * ServerSideRender already debounces its own fetches by 500ms internally, so
+ * this layer was stacking on top of that: a colour swatch took ~900ms plus a
+ * round trip before anything moved, which is what made styling feel dead.
+ */
+const PRESENTATION_DEBOUNCE_MS = 0;
 
 /**
  * Multi-select for taxonomy terms, stored as term IDs.
@@ -182,13 +235,106 @@ function IdTokenField( { label, help, values, onChange } ) {
 }
 
 /**
- * Labeled color control bound to a style-attribute key.
+ * Theme colour palette, when the running WordPress exposes it.
+ *
+ * Resolved once at module scope so the hook call itself stays unconditional.
  */
-function StyleColorControl( { label, value, onChange } ) {
+const useThemePalette =
+	typeof useSettings === 'function'
+		? () => useSettings( 'color.palette' )[ 0 ]
+		: () => undefined;
+
+/**
+ * Labeled color control bound to a style-attribute key.
+ *
+ * Without a `colors` list ColorPalette renders only the custom picker, so the
+ * theme's own palette never appeared — every colour had to be dialled in by
+ * hand.
+ */
+function StyleColorControl( { label, value, colors, onChange } ) {
 	return (
 		<BaseControl label={ label } className="cb-editor-color-control">
-			<ColorPalette value={ value || undefined } onChange={ ( v ) => onChange( v || '' ) } />
+			<ColorPalette
+				colors={ colors }
+				value={ value || undefined }
+				onChange={ ( v ) => onChange( v || '' ) }
+				clearable
+				enableAlpha={ false }
+			/>
 		</BaseControl>
+	);
+}
+
+/**
+ * Dimension control that can only emit values the server will accept.
+ */
+function StyleDimensionControl( {
+	label,
+	value,
+	onChange,
+	help,
+	placeholder,
+}: {
+	label: string;
+	value?: string;
+	onChange: ( value: string ) => void;
+	help?: string;
+	placeholder?: string;
+} ) {
+	return (
+		<UnitControl
+			label={ label }
+			help={ help }
+			placeholder={ placeholder }
+			units={ CSS_UNITS }
+			value={ value || '' }
+			onChange={ ( v ) => onChange( v ?? '' ) }
+		/>
+	);
+}
+
+/**
+ * Preview state while a render is in flight.
+ *
+ * Keeps the previous markup at full opacity — dimming it is what made small
+ * changes read as "nothing happened" — and pins a small badge so the author can
+ * see the preview is catching up.
+ */
+function PreviewLoading( { children } ) {
+	return (
+		<div className="cb-editor-preview is-updating">
+			<span className="cb-editor-preview__status">
+				<Spinner />
+				{ __( 'Updating preview…', 'commerce-blocks' ) }
+			</span>
+			<div className="cb-editor-preview__body">{ children }</div>
+		</div>
+	);
+}
+
+/**
+ * Shown before the first response arrives.
+ *
+ * ServerSideRender routes both "no response yet" and "response was empty"
+ * here, and the renderer always emits wrapper markup, so in practice this is
+ * only ever the first paint — it should read as pending, not as "empty query".
+ * The previous code passed an `EmptyResponse` prop, which the component does
+ * not read, so this slot fell through to core's "Block rendered as empty."
+ */
+function PreviewPending() {
+	return (
+		<Placeholder label={ __( 'Product Grid', 'commerce-blocks' ) }>
+			<Spinner />
+		</Placeholder>
+	);
+}
+
+function PreviewError( { response } ) {
+	return (
+		<Placeholder
+			label={ __( 'Product Grid', 'commerce-blocks' ) }
+			instructions={ response?.errorMsg || __( 'The preview could not be rendered.', 'commerce-blocks' ) }
+		/>
 	);
 }
 
@@ -217,10 +363,33 @@ export default function Edit( { attributes, setAttributes } ) {
 		enableUrlState,
 	} = attributes;
 
-	// Debounce attributes feeding the SSR preview.
+	const themePalette = useThemePalette();
+
+	/**
+	 * Feed the SSR preview on two tiers.
+	 *
+	 * A query change is expensive and usually mid-thought (typing a number,
+	 * picking terms), so it waits. A colour, toggle or slider only re-skins
+	 * markup, so it goes through immediately and lets ServerSideRender's own
+	 * internal debounce do the coalescing.
+	 */
+	const previousAttributesRef = useRef( attributes );
 	const [ previewAttributes, setPreviewAttributes ] = useState( attributes );
+
 	useEffect( () => {
-		const timer = setTimeout( () => setPreviewAttributes( attributes ), 400 );
+		const previous = previousAttributesRef.current;
+		previousAttributesRef.current = attributes;
+
+		const touchesQuery = Object.keys( attributes ).some(
+			( key ) => QUERY_ATTRIBUTES.has( key ) && attributes[ key ] !== previous[ key ]
+		);
+
+		if ( ! touchesQuery ) {
+			setPreviewAttributes( attributes );
+			return undefined;
+		}
+
+		const timer = setTimeout( () => setPreviewAttributes( attributes ), QUERY_DEBOUNCE_MS );
 		return () => clearTimeout( timer );
 	}, [ attributes ] );
 
@@ -317,27 +486,34 @@ export default function Edit( { attributes, setAttributes } ) {
 						checked={ enableViewSwitcher }
 						onChange={ ( value ) => setAttributes( { enableViewSwitcher: value } ) }
 					/>
-					<RangeControl
-						label={ __( 'Columns — desktop', 'commerce-blocks' ) }
-						value={ columns.desktop }
-						onChange={ ( value ) => setColumns( 'desktop', value ) }
-						min={ 1 }
-						max={ 6 }
-					/>
-					<RangeControl
-						label={ __( 'Columns — tablet', 'commerce-blocks' ) }
-						value={ columns.tablet }
-						onChange={ ( value ) => setColumns( 'tablet', value ) }
-						min={ 1 }
-						max={ 4 }
-					/>
-					<RangeControl
-						label={ __( 'Columns — mobile', 'commerce-blocks' ) }
-						value={ columns.mobile }
-						onChange={ ( value ) => setColumns( 'mobile', value ) }
-						min={ 1 }
-						max={ 2 }
-					/>
+					{ /* Columns only apply to the grid layout — list is always a
+					     single column, so showing these for list would offer
+					     controls that provably do nothing. */ }
+					{ 'grid' === layout && (
+						<>
+							<RangeControl
+								label={ __( 'Columns — desktop', 'commerce-blocks' ) }
+								value={ columns.desktop }
+								onChange={ ( value ) => setColumns( 'desktop', value ) }
+								min={ 1 }
+								max={ 6 }
+							/>
+							<RangeControl
+								label={ __( 'Columns — tablet', 'commerce-blocks' ) }
+								value={ columns.tablet }
+								onChange={ ( value ) => setColumns( 'tablet', value ) }
+								min={ 1 }
+								max={ 4 }
+							/>
+							<RangeControl
+								label={ __( 'Columns — mobile', 'commerce-blocks' ) }
+								value={ columns.mobile }
+								onChange={ ( value ) => setColumns( 'mobile', value ) }
+								min={ 1 }
+								max={ 2 }
+							/>
+						</>
+					) }
 					<RangeControl
 						label={ __( 'Gap (px)', 'commerce-blocks' ) }
 						value={ gap }
@@ -365,6 +541,10 @@ export default function Edit( { attributes, setAttributes } ) {
 							/>
 							<ToggleControl
 								label={ __( 'Show secondary image on hover', 'commerce-blocks' ) }
+								help={ __(
+									'Uses the first image from each product’s WooCommerce product gallery. Products without a gallery image simply keep their featured image.',
+									'commerce-blocks'
+								) }
 								checked={ display.secondaryImageHover }
 								onChange={ ( v ) => setDisplay( 'secondaryImageHover', v ) }
 							/>
@@ -448,7 +628,13 @@ export default function Edit( { attributes, setAttributes } ) {
 					) }
 				</PanelBody>
 
-				<PanelBody title={ __( 'Style', 'commerce-blocks' ) } initialOpen={ false }>
+				{ /*
+				  * Style used to be ~20 controls in one flat scroll under bare <p>
+				  * headings. The two effects most authors touch stay at the top;
+				  * everything else is a collapsed sub-section, so the panel opens
+				  * about one screen tall instead of six.
+				  */ }
+				<PanelBody title={ __( 'Style', 'commerce-blocks' ) } initialOpen={ false } className="cb-editor-style-panel">
 					<SelectControl
 						label={ __( 'Card hover effect', 'commerce-blocks' ) }
 						value={ hover.card }
@@ -462,74 +648,143 @@ export default function Edit( { attributes, setAttributes } ) {
 						onChange={ ( v ) => setHover( 'image', v ) }
 					/>
 
-					<p className="cb-editor-panel-heading">{ __( 'Card', 'commerce-blocks' ) }</p>
-					<StyleColorControl label={ __( 'Background', 'commerce-blocks' ) } value={ style.cardBackground } onChange={ ( v ) => setStyle( 'cardBackground', v ) } />
-					<StyleColorControl label={ __( 'Border color', 'commerce-blocks' ) } value={ style.cardBorderColor } onChange={ ( v ) => setStyle( 'cardBorderColor', v ) } />
-					<TextControl
-						label={ __( 'Border radius', 'commerce-blocks' ) }
-						placeholder="8px"
-						value={ style.cardBorderRadius || '' }
-						onChange={ ( v ) => setStyle( 'cardBorderRadius', v ) }
-					/>
-					<TextControl
-						label={ __( 'Padding', 'commerce-blocks' ) }
-						placeholder="16px"
-						value={ style.cardPadding || '' }
-						onChange={ ( v ) => setStyle( 'cardPadding', v ) }
-					/>
-					<SelectControl
-						label={ __( 'Shadow', 'commerce-blocks' ) }
-						value={ style.cardShadow || '' }
-						options={ SHADOW_OPTIONS }
-						onChange={ ( v ) => setStyle( 'cardShadow', v ) }
-					/>
+					<PanelBody title={ __( 'Card', 'commerce-blocks' ) } initialOpen={ false } className="cb-editor-subpanel">
+						<StyleColorControl
+							label={ __( 'Background', 'commerce-blocks' ) }
+							colors={ themePalette }
+							value={ style.cardBackground }
+							onChange={ ( v ) => setStyle( 'cardBackground', v ) }
+						/>
+						<StyleColorControl
+							label={ __( 'Border color', 'commerce-blocks' ) }
+							colors={ themePalette }
+							value={ style.cardBorderColor }
+							onChange={ ( v ) => setStyle( 'cardBorderColor', v ) }
+						/>
+						<StyleDimensionControl
+							label={ __( 'Border radius', 'commerce-blocks' ) }
+							placeholder="8"
+							value={ style.cardBorderRadius }
+							onChange={ ( v ) => setStyle( 'cardBorderRadius', v ) }
+						/>
+						<StyleDimensionControl
+							label={ __( 'Padding', 'commerce-blocks' ) }
+							placeholder="16"
+							value={ style.cardPadding }
+							onChange={ ( v ) => setStyle( 'cardPadding', v ) }
+						/>
+						<SelectControl
+							label={ __( 'Shadow', 'commerce-blocks' ) }
+							value={ style.cardShadow || '' }
+							options={ SHADOW_OPTIONS }
+							onChange={ ( v ) => setStyle( 'cardShadow', v ) }
+						/>
+					</PanelBody>
 
-					<p className="cb-editor-panel-heading">{ __( 'Image', 'commerce-blocks' ) }</p>
-					<TextControl
-						label={ __( 'Image border radius', 'commerce-blocks' ) }
-						placeholder="6px"
-						value={ style.imageRadius || '' }
-						onChange={ ( v ) => setStyle( 'imageRadius', v ) }
-					/>
-					<SelectControl
-						label={ __( 'Aspect ratio', 'commerce-blocks' ) }
-						value={ style.imageAspectRatio || '1 / 1' }
-						options={ ASPECT_RATIO_OPTIONS }
-						onChange={ ( v ) => setStyle( 'imageAspectRatio', v ) }
-					/>
+					<PanelBody title={ __( 'Image', 'commerce-blocks' ) } initialOpen={ false } className="cb-editor-subpanel">
+						<StyleDimensionControl
+							label={ __( 'Border radius', 'commerce-blocks' ) }
+							placeholder="6"
+							value={ style.imageRadius }
+							onChange={ ( v ) => setStyle( 'imageRadius', v ) }
+						/>
+						<SelectControl
+							label={ __( 'Aspect ratio', 'commerce-blocks' ) }
+							value={ style.imageAspectRatio || '1 / 1' }
+							options={ ASPECT_RATIO_OPTIONS }
+							onChange={ ( v ) => setStyle( 'imageAspectRatio', v ) }
+						/>
+					</PanelBody>
 
-					<p className="cb-editor-panel-heading">{ __( 'Title', 'commerce-blocks' ) }</p>
-					<StyleColorControl label={ __( 'Color', 'commerce-blocks' ) } value={ style.titleColor } onChange={ ( v ) => setStyle( 'titleColor', v ) } />
-					<StyleColorControl label={ __( 'Hover color', 'commerce-blocks' ) } value={ style.titleHoverColor } onChange={ ( v ) => setStyle( 'titleHoverColor', v ) } />
-					<TextControl
-						label={ __( 'Font size', 'commerce-blocks' ) }
-						placeholder="1rem"
-						value={ style.titleFontSize || '' }
-						onChange={ ( v ) => setStyle( 'titleFontSize', v ) }
-					/>
+					<PanelBody title={ __( 'Title', 'commerce-blocks' ) } initialOpen={ false } className="cb-editor-subpanel">
+						<StyleColorControl
+							label={ __( 'Color', 'commerce-blocks' ) }
+							colors={ themePalette }
+							value={ style.titleColor }
+							onChange={ ( v ) => setStyle( 'titleColor', v ) }
+						/>
+						<StyleColorControl
+							label={ __( 'Hover color', 'commerce-blocks' ) }
+							colors={ themePalette }
+							value={ style.titleHoverColor }
+							onChange={ ( v ) => setStyle( 'titleHoverColor', v ) }
+						/>
+						<StyleDimensionControl
+							label={ __( 'Font size', 'commerce-blocks' ) }
+							placeholder="1"
+							value={ style.titleFontSize }
+							onChange={ ( v ) => setStyle( 'titleFontSize', v ) }
+						/>
+					</PanelBody>
 
-					<p className="cb-editor-panel-heading">{ __( 'Price', 'commerce-blocks' ) }</p>
-					<StyleColorControl label={ __( 'Regular color', 'commerce-blocks' ) } value={ style.priceColor } onChange={ ( v ) => setStyle( 'priceColor', v ) } />
-					<StyleColorControl label={ __( 'Sale color', 'commerce-blocks' ) } value={ style.priceSaleColor } onChange={ ( v ) => setStyle( 'priceSaleColor', v ) } />
+					<PanelBody title={ __( 'Price & rating', 'commerce-blocks' ) } initialOpen={ false } className="cb-editor-subpanel">
+						<StyleColorControl
+							label={ __( 'Regular price', 'commerce-blocks' ) }
+							colors={ themePalette }
+							value={ style.priceColor }
+							onChange={ ( v ) => setStyle( 'priceColor', v ) }
+						/>
+						<StyleColorControl
+							label={ __( 'Sale price', 'commerce-blocks' ) }
+							colors={ themePalette }
+							value={ style.priceSaleColor }
+							onChange={ ( v ) => setStyle( 'priceSaleColor', v ) }
+						/>
+						<StyleColorControl
+							label={ __( 'Star color', 'commerce-blocks' ) }
+							colors={ themePalette }
+							value={ style.starColor }
+							onChange={ ( v ) => setStyle( 'starColor', v ) }
+						/>
+					</PanelBody>
 
-					<p className="cb-editor-panel-heading">{ __( 'Rating', 'commerce-blocks' ) }</p>
-					<StyleColorControl label={ __( 'Star color', 'commerce-blocks' ) } value={ style.starColor } onChange={ ( v ) => setStyle( 'starColor', v ) } />
+					<PanelBody title={ __( 'Add-to-cart button', 'commerce-blocks' ) } initialOpen={ false } className="cb-editor-subpanel">
+						<StyleColorControl
+							label={ __( 'Background', 'commerce-blocks' ) }
+							colors={ themePalette }
+							value={ style.buttonBackground }
+							onChange={ ( v ) => setStyle( 'buttonBackground', v ) }
+						/>
+						<StyleColorControl
+							label={ __( 'Text color', 'commerce-blocks' ) }
+							colors={ themePalette }
+							value={ style.buttonColor }
+							onChange={ ( v ) => setStyle( 'buttonColor', v ) }
+						/>
+						<StyleColorControl
+							label={ __( 'Hover background', 'commerce-blocks' ) }
+							colors={ themePalette }
+							value={ style.buttonHoverBackground }
+							onChange={ ( v ) => setStyle( 'buttonHoverBackground', v ) }
+						/>
+						<StyleColorControl
+							label={ __( 'Hover text color', 'commerce-blocks' ) }
+							colors={ themePalette }
+							value={ style.buttonHoverColor }
+							onChange={ ( v ) => setStyle( 'buttonHoverColor', v ) }
+						/>
+						<StyleDimensionControl
+							label={ __( 'Border radius', 'commerce-blocks' ) }
+							placeholder="4"
+							value={ style.buttonRadius }
+							onChange={ ( v ) => setStyle( 'buttonRadius', v ) }
+						/>
+					</PanelBody>
 
-					<p className="cb-editor-panel-heading">{ __( 'Add-to-cart button', 'commerce-blocks' ) }</p>
-					<StyleColorControl label={ __( 'Background', 'commerce-blocks' ) } value={ style.buttonBackground } onChange={ ( v ) => setStyle( 'buttonBackground', v ) } />
-					<StyleColorControl label={ __( 'Text color', 'commerce-blocks' ) } value={ style.buttonColor } onChange={ ( v ) => setStyle( 'buttonColor', v ) } />
-					<StyleColorControl label={ __( 'Hover background', 'commerce-blocks' ) } value={ style.buttonHoverBackground } onChange={ ( v ) => setStyle( 'buttonHoverBackground', v ) } />
-					<StyleColorControl label={ __( 'Hover text color', 'commerce-blocks' ) } value={ style.buttonHoverColor } onChange={ ( v ) => setStyle( 'buttonHoverColor', v ) } />
-					<TextControl
-						label={ __( 'Border radius', 'commerce-blocks' ) }
-						placeholder="4px"
-						value={ style.buttonRadius || '' }
-						onChange={ ( v ) => setStyle( 'buttonRadius', v ) }
-					/>
-
-					<p className="cb-editor-panel-heading">{ __( 'Badge', 'commerce-blocks' ) }</p>
-					<StyleColorControl label={ __( 'Background', 'commerce-blocks' ) } value={ style.badgeBackground } onChange={ ( v ) => setStyle( 'badgeBackground', v ) } />
-					<StyleColorControl label={ __( 'Text color', 'commerce-blocks' ) } value={ style.badgeColor } onChange={ ( v ) => setStyle( 'badgeColor', v ) } />
+					<PanelBody title={ __( 'Badge', 'commerce-blocks' ) } initialOpen={ false } className="cb-editor-subpanel">
+						<StyleColorControl
+							label={ __( 'Background', 'commerce-blocks' ) }
+							colors={ themePalette }
+							value={ style.badgeBackground }
+							onChange={ ( v ) => setStyle( 'badgeBackground', v ) }
+						/>
+						<StyleColorControl
+							label={ __( 'Text color', 'commerce-blocks' ) }
+							colors={ themePalette }
+							value={ style.badgeColor }
+							onChange={ ( v ) => setStyle( 'badgeColor', v ) }
+						/>
+					</PanelBody>
 				</PanelBody>
 
 				<PanelBody title={ __( 'Pagination', 'commerce-blocks' ) } initialOpen={ false }>
@@ -564,7 +819,9 @@ export default function Edit( { attributes, setAttributes } ) {
 				<ServerSideRender
 					block="commerce-blocks/product-grid"
 					attributes={ previewAttributes }
-					EmptyResponse={ <Spinner /> }
+					LoadingResponsePlaceholder={ PreviewLoading }
+					EmptyResponsePlaceholder={ PreviewPending }
+					ErrorResponsePlaceholder={ PreviewError }
 				/>
 			) }
 		</div>
