@@ -80,6 +80,15 @@ class ProductsController extends \WP_REST_Controller {
 		$response->header( 'X-WP-Total', (string) $found );
 		$response->header( 'X-WP-TotalPages', (string) $max_pages );
 
+		// Some query types answer differently for every visitor: the wishlist is
+		// read from user meta or a cookie, and recently-viewed from a cookie. The
+		// URL alone does not distinguish them, so a shared proxy or a full-page
+		// cache keyed on the URL would hand one visitor another's saved products.
+		if ( in_array( $attributes['queryType'] ?? '', array( 'wishlist', 'recently_viewed' ), true ) ) {
+			$response->header( 'Cache-Control', 'private, no-store, max-age=0' );
+			$response->header( 'Vary', 'Cookie' );
+		}
+
 		return $response;
 	}
 
@@ -169,7 +178,7 @@ class ProductsController extends \WP_REST_Controller {
 			'queryType'  => array(
 				'description'       => __( 'Which product set to show.', 'commerce-blocks' ),
 				'type'              => 'string',
-				'enum'              => array( 'all', 'recent', 'featured', 'on_sale', 'best_selling', 'top_rated', 'recently_viewed', 'manual' ),
+				'enum'              => array( 'all', 'recent', 'featured', 'on_sale', 'best_selling', 'top_rated', 'recently_viewed', 'wishlist', 'manual' ),
 				'default'           => 'recent',
 				'sanitize_callback' => 'sanitize_text_field',
 			),

@@ -641,6 +641,24 @@
 	}
 }
 
+// Saved state. The heart glyph below is already a solid mask, so "on" has to
+// read from the chip: the accent floods the fill and the border, not just the
+// icon, which survives being one 18px shape in a row of identical ones.
+.cb-card__action--wishlist.is-active {
+	background: color-mix(in srgb, var(--cb-badge-bg) 12%, var(--cb-surface-color));
+	border-color: color-mix(in srgb, var(--cb-badge-bg) 40%, transparent);
+	color: var(--cb-badge-bg);
+}
+
+// The base :hover repaints towards --cb-title-color at the same specificity as
+// this modifier, so the saved state has to restate itself or hovering a saved
+// card would read as un-saving it.
+.cb-card__action--wishlist.is-active:hover {
+	background: color-mix(in srgb, var(--cb-badge-bg) 20%, var(--cb-surface-color));
+	border-color: var(--cb-badge-bg);
+	color: var(--cb-badge-bg);
+}
+
 // Self-contained icon glyphs (mask-image) so the view switcher and card
 // actions render correctly even when the frontend hasn't enqueued
 // wp-admin's dashicons font — no PHP/markup changes needed, these hook
@@ -684,6 +702,34 @@
 	@extend %cb-icon-mask;
 	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7.5-4.6-10-9.3C.5 8.3 2.4 5 5.7 5c2 0 3.4 1 4.3 2.4C10.9 6 12.3 5 14.3 5c3.3 0 5.2 3.3 3.7 6.7C19.5 16.4 12 21 12 21z'/%3E%3C/svg%3E");
 	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7.5-4.6-10-9.3C.5 8.3 2.4 5 5.7 5c2 0 3.4 1 4.3 2.4C10.9 6 12.3 5 14.3 5c3.3 0 5.2 3.3 3.7 6.7C19.5 16.4 12 21 12 21z'/%3E%3C/svg%3E");
+}
+
+// Confirmation for a control whose only output is its own state — the colour
+// change alone is easy to miss on a click you were not watching. Scoped to the
+// glyph so the chip's own box never moves and the row cannot reflow, and placed
+// after .dashicons-heart so the cascade runs in specificity order.
+//
+// Keyed on the transient .is-just-toggled, which the view script adds and
+// removes, rather than on .is-active: the server renders .is-active for products
+// that are already saved, so binding the animation to it would set every saved
+// card popping on page load.
+.cb-card__action--wishlist.is-just-toggled .dashicons-heart {
+	animation: cb-wishlist-pop var(--cb-duration-base) var(--cb-ease-out);
+}
+
+@keyframes cb-wishlist-pop {
+
+	0% {
+		transform: scale(1);
+	}
+
+	45% {
+		transform: scale(1.25);
+	}
+
+	100% {
+		transform: scale(1);
+	}
 }
 
 .dashicons-columns {
@@ -1321,6 +1367,18 @@
 	background: rgba(255, 255, 255, 0.9);
 }
 
+// `.cb-preset-overlay .cb-card__action` above ties the base saved-state rule on
+// specificity and wins on source order, so the override has to be explicit
+// rather than assumed. It also cannot reuse the base treatment: a 12% tint of
+// --cb-surface-color is invisible against a photograph, so the accent goes
+// solid here.
+.cb-preset-overlay .cb-card__action--wishlist.is-active,
+.cb-preset-overlay .cb-card__action--wishlist.is-active:hover {
+	background: var(--cb-badge-bg);
+	border-color: #fff;
+	color: var(--cb-badge-color);
+}
+
 .cb-preset-overlay .cb-card__badges {
 	z-index: 2;
 }
@@ -1444,6 +1502,12 @@
 	.cb-error-state__retry:active,
 	.cb-pagination__button:active {
 		transform: none;
+	}
+
+	// The saved-state pop is pure confirmation of a colour change the shopper can
+	// already see, so it goes entirely rather than snapping.
+	.cb-card__action--wishlist.is-just-toggled .dashicons-heart {
+		animation: none;
 	}
 
 	.cb-preset-classic .cb-card__inner::after {

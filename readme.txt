@@ -4,7 +4,7 @@ Tags: woocommerce, product-grid, gutenberg-blocks, storefront, ecommerce
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,13 +19,14 @@ The technical spine is server-side rendering (SSR) with the WordPress Interactiv
 == Features ==
 
 * Product Grid and List layouts
-* Rich query builder (All, Recent, Featured, On Sale, Best Selling, Top Rated, Recently Viewed, Manual)
+* Rich query builder (All, Recent, Featured, On Sale, Best Selling, Top Rated, Recently Viewed, Wishlist, Manual)
 * Responsive column controls (desktop, tablet, mobile)
 * Live AJAX filtering by category, tag, price range, and keyword search
 * Pagination: numbered, load more, and infinite scroll
 * AJAX add-to-cart from the grid
 * Sale and new badges with configurable text and positioning
 * Quick View modal with an image gallery, quantity, stock detail, and add-to-cart for simple products
+* Wishlist: save products from any card, kept in the account for signed-in shoppers and in a cookie for guests
 * Curated style controls with CSS custom properties
 * Fully accessible (WCAG 2.1 AA target)
 * RTL-ready
@@ -60,6 +61,13 @@ Yes. The plugin uses CSS custom properties for all themeable values, and templat
 
 == Changelog ==
 
+= 1.2.0 =
+* Added Wishlist. The heart on each card now works: saved products are kept in the account for signed-in shoppers and in a cookie for guests, and a guest's list is merged into their account when they sign in.
+* Added a "Wishlist" query type, so a My Wishlist page is just a Product Grid block with that option selected — no extra block needed.
+* Added the `commerce-blocks/v1/wishlist` REST endpoint and a `commerce-blocks/wishlist_updated` action for extending.
+* Saved state is rendered server-side, so hearts are filled on first paint instead of flickering after the page loads.
+* Visitor-specific grid responses (Wishlist, Recently Viewed) now send `Cache-Control: private` and `Vary: Cookie`, so a shared cache cannot serve one visitor's saved products to another.
+
 = 1.1.0 =
 * Added Quick View: view a product in an accessible modal without leaving the grid, with a thumbnail gallery, quantity, stock detail, categories and tags, and add-to-cart for simple products.
 * Added the `commerce-blocks/v1/products/<id>/quick-view` REST endpoint and an overridable `quick-view.php` template.
@@ -76,6 +84,9 @@ Yes. The plugin uses CSS custom properties for all themeable values, and templat
 * Initial release: Product Grid/List block with query builder, live AJAX filtering, numbered/load-more/infinite-scroll pagination, AJAX add-to-cart, badges, curated style controls, starter patterns, and theme-overridable templates.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Adds a working Wishlist and a Wishlist query type for building a saved-products page. No breaking changes.
 
 = 1.1.0 =
 Adds Quick View and fixes add-to-cart returning 401. If your theme overrides Commerce Blocks templates, note that template variables are now prefixed `$commerce_blocks_` instead of `$cb_`.

@@ -37,12 +37,21 @@ interface CbI18n {
 	endOfResults: string;
 	quickViewOpened: string;
 	quickViewError: string;
+	wishlistAdd: string;
+	wishlistRemove: string;
+	wishlistAdded: string;
+	wishlistRemoved: string;
+	wishlistFailed: string;
 }
 
 interface CbData {
 	restUrl?: string;
+	restNamespace?: string;
 	storeApiUrl?: string;
 	storeApiNonce?: string;
+	wpNonce?: string;
+	/** Partial: the payload is a superset of some keys and a subset of others. */
+	i18n?: Partial< CbI18n >;
 }
 
 interface CbState {
@@ -81,6 +90,9 @@ const endpoints = {
 	rest: window.commerceBlocksData?.restUrl || '/wp-json/commerce-blocks/v1/products',
 	storeApi: window.commerceBlocksData?.storeApiUrl || '/wp-json/wc/store/v1',
 	storeApiNonce: window.commerceBlocksData?.storeApiNonce || '',
+	wishlist: `/wp-json/${ window.commerceBlocksData?.restNamespace || 'commerce-blocks/v1' }/wishlist`,
+	/** Cookie-auth nonce for our own routes — distinct from the Store API's. */
+	wpNonce: window.commerceBlocksData?.wpNonce || '',
 };
 
 /** Delay before an in-flight request may show any loading affordance. */
@@ -153,6 +165,11 @@ function toPositiveInt( value: unknown, fallback: number ): number {
 	return Number.isFinite( parsed ) && parsed > 0 ? Math.floor( parsed ) : fallback;
 }
 
+/**
+ * Every user-facing string comes from the Interactivity state, which
+ * Renderer::register_interactivity_state() seeds. Any new string has to be added
+ * there — `window.commerceBlocksData.i18n` is not a fallback and is not read.
+ */
 function i18n( key: keyof CbI18n ): string {
 	return state.i18n?.[ key ] ?? '';
 }
@@ -599,6 +616,126 @@ async function performAddToCart(
 	}
 }
 
+/* -------------------------------------------------------------------------
+ * Wishlist
+ * ---------------------------------------------------------------------- */
+
+/**
+ * Buttons with a toggle request in flight.
+ *
+ * Kept here rather than on RuntimeState because the guard is per *button*, not
+ * per block: two cards in the same grid must be togglable at once. A WeakSet
+ * also lets buttons destroyed by a grid re-render be collected on their own.
+ */
+const wishlistPending = new WeakSet< HTMLElement >();
+
+/**
+ * Paint a wishlist button for a given membership state.
+ *
+ * None of these four are directive-bound — the server authors them on the
+ * initial markup — so the client owns keeping them consistent. Labels are only
+ * written when a translation actually resolved, so a missing i18n key leaves the
+ * server's wording in place instead of blanking the accessible name.
+ */
+function setWishlistState( button: HTMLElement, inWishlist: boolean ): void {
+	button.classList.toggle( 'is-active', inWishlist );
+	button.setAttribute( 'aria-pressed', inWishlist ? 'true' : 'false' );
+
+	const label = inWishlist ? i18n( 'wishlistRemove' ) : i18n( 'wishlistAdd' );
+	if ( ! label ) {
+		return;
+	}
+	button.title = label;
+	const srText = button.querySelector( '.screen-reader-text' );
+	if ( srText ) {
+		srText.textContent = label;
+	}
+}
+
+/**
+ * Play the saved-state pop.
+ *
+ * A transient class rather than styling `.is-active` directly: the server
+ * renders `.is-active` for products that are already saved, and a CSS animation
+ * runs as soon as its element paints, so binding it to `.is-active` would set
+ * every saved card popping on page load.
+ */
+function pulseWishlist( button: HTMLElement ): void {
+	button.classList.remove( 'is-just-toggled' );
+	// Reading a layout property forces the class removal to flush, so a rapid
+	// second toggle restarts the animation instead of being coalesced away.
+	void button.offsetWidth;
+	button.classList.add( 'is-just-toggled' );
+	button.addEventListener(
+		'animationend',
+		() => button.classList.remove( 'is-just-toggled' ),
+		{ once: true }
+	);
+}
+
+interface WishlistResponse {
+	items: number[];
+	count: number;
+	id: number;
+	inWishlist: boolean;
+}
+
+async function wishlistToggleRequest( productId: number ): Promise< WishlistResponse > {
+	const response = await fetch( endpoints.wishlist, {
+		method: 'POST',
+		headers: {
+			'Content-Type': 'application/json',
+			'X-WP-Nonce': endpoints.wpNonce,
+		},
+		credentials: 'same-origin',
+		body: JSON.stringify( { id: productId, action: 'toggle' } ),
+	} );
+	if ( ! response.ok ) {
+		throw new Error( `HTTP ${ response.status }` );
+	}
+	return ( await response.json() ) as WishlistResponse;
+}
+
+/**
+ * Toggle a product's wishlist membership from a card button.
+ *
+ * Painted optimistically: a heart that waits on a round-trip before filling
+ * reads as a broken control, and the request is cheap enough that a rollback is
+ * rare. The server's `inWishlist` is still applied on success — it is the
+ * authority, and it corrects the optimistic guess if the two ever disagree
+ * (a stale card, or the same product toggled from another tab).
+ */
+async function performWishlistToggle( button: HTMLElement ): Promise< void > {
+	const productId = parseInt( button.dataset.productId || '0', 10 );
+	// Ignore rather than queue: a second click on a pending heart means the user
+	// wants the state they can already see, which is what the request will land.
+	if ( ! productId || wishlistPending.has( button ) ) {
+		return;
+	}
+
+	const wasInWishlist = button.getAttribute( 'aria-pressed' ) === 'true';
+	wishlistPending.add( button );
+	setWishlistState( button, ! wasInWishlist );
+	// Only on save. Removing something is its own confirmation — the chip empties.
+	if ( ! wasInWishlist ) {
+		pulseWishlist( button );
+	}
+
+	try {
+		const result = await wishlistToggleRequest( productId );
+		setWishlistState( button, result.inWishlist );
+		// The live region is the only channel that reports this to a screen
+		// reader; the visual change alone is silent.
+		state.announcement = i18n( result.inWishlist ? 'wishlistAdded' : 'wishlistRemoved' );
+		document.dispatchEvent( new CustomEvent( 'commerce-blocks:wishlist-updated', { bubbles: true, detail: { productId, inWishlist: result.inWishlist, count: result.count } } ) );
+	} catch {
+		setWishlistState( button, wasInWishlist );
+		state.announcement = i18n( 'wishlistFailed' );
+	} finally {
+		wishlistPending.delete( button );
+	}
+}
+
 /**
  * `isGridView` / `isAtEnd` are read by directives but are not part of the
  * server-registered state, so they are declared here — at module evaluation,
@@ -913,6 +1050,11 @@ const productGridStore = store( 'commerce-blocks', {
 		async addToCart() {
 			const { ref } = getElement();
 			await performAddToCart( ref as HTMLButtonElement );
+		},
+
+		async toggleWishlist() {
+			const { ref } = getElement();
+			await performWishlistToggle( ref as HTMLElement );
 		},
 	},
 	callbacks: {

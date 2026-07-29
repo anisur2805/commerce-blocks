@@ -7,8 +7,10 @@ use CommerceBlocks\Assets\Assets;
 use CommerceBlocks\Blocks\ProductGrid\Block;
 use CommerceBlocks\Blocks\ProductGrid\Patterns;
 use CommerceBlocks\Modules\ModuleRegistry;
+use CommerceBlocks\Modules\Wishlist\Wishlist;
 use CommerceBlocks\Rest\ProductsController;
 use CommerceBlocks\Rest\QuickViewController;
+use CommerceBlocks\Rest\WishlistController;
 
 class Plugin {
 	private static ?self $instance = null;
@@ -43,6 +45,7 @@ class Plugin {
 			array( 'label' => __( 'Commerce Blocks', 'commerce-blocks' ) )
 		);
 
+		ModuleRegistry::instance()->register( new Wishlist() );
 		ModuleRegistry::instance()->boot_all();
 		Settings::instance()->init();
 
@@ -74,6 +77,7 @@ class Plugin {
 	public function on_rest_api_init(): void {
 		( new ProductsController() )->register_routes();
 		( new QuickViewController() )->register_routes();
+		( new WishlistController() )->register_routes();
 	}
 
 	public function on_before_woocommerce_init(): void {

@@ -32,6 +32,7 @@ const QUERY_TYPES = [
 	{ value: 'best_selling', label: __( 'Best selling', 'commerce-blocks' ) },
 	{ value: 'top_rated', label: __( 'Top rated', 'commerce-blocks' ) },
 	{ value: 'recently_viewed', label: __( 'Recently viewed', 'commerce-blocks' ) },
+	{ value: 'wishlist', label: __( 'Wishlist', 'commerce-blocks' ) },
 	{ value: 'manual', label: __( 'Manual selection', 'commerce-blocks' ) },
 ];
 
@@ -416,6 +417,11 @@ export default function Edit( { attributes, setAttributes } ) {
 						label={ __( 'Query type', 'commerce-blocks' ) }
 						value={ queryType }
 						options={ QUERY_TYPES }
+						help={
+							queryType === 'wishlist'
+								? __( 'Each visitor sees their own wishlist, so this preview shows yours.', 'commerce-blocks' )
+								: undefined
+						}
 						onChange={ ( value ) => setAttributes( { queryType: value } ) }
 					/>
 					<RangeControl
@@ -572,7 +578,7 @@ export default function Edit( { attributes, setAttributes } ) {
 						onChange={ ( v ) => setDisplay( 'quickView', v ) }
 					/>
 					<ToggleControl
-						label={ __( 'Wishlist button (placeholder)', 'commerce-blocks' ) }
+						label={ __( 'Wishlist button', 'commerce-blocks' ) }
 						checked={ display.wishlist }
 						onChange={ ( v ) => setDisplay( 'wishlist', v ) }
 					/>

@@ -3,6 +3,23 @@
 All notable changes to Commerce Blocks are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-07-29
+
+### Added
+- Wishlist. The heart on each card is live: it toggles optimistically, announces through the block's live region, and reconciles against the server's answer. Saved products live in user meta for signed-in shoppers and in a cookie for guests, and a guest's list is merged into their account on sign-in rather than discarded.
+- `wishlist` query type, so a "My Wishlist" page is a Product Grid block with that option selected — no second block. An empty wishlist renders an empty grid, not the whole catalogue.
+- REST endpoints `GET`/`POST /commerce-blocks/v1/wishlist`. Writes require the `wp_rest` nonce and are validated against the same visibility rules the catalogue uses, so the list cannot hold a hidden product or an arbitrary post ID.
+- `commerce-blocks/wishlist_updated` action, fired with the new list and the current user ID.
+- `commerce-blocks:wishlist-updated` DOM event (`{ productId, inWishlist, count }`) for a future counter or mini-cart to listen to.
+
+### Changed
+- Saved state is rendered server-side, so hearts are filled on first paint. This is why the guest backend is a cookie and not `localStorage`: PHP cannot see `localStorage`, so every card would paint "not saved" and correct itself after hydration — a visible flash on the one control whose whole job is reporting state.
+- Visitor-specific grid responses (`wishlist`, `recently_viewed`) now send `Cache-Control: private, no-store` and `Vary: Cookie`. Without them a shared proxy or full-page cache keyed on the URL alone could serve one visitor's saved products to another. `recently_viewed` had this exposure since 1.0.0.
+- The Wishlist display toggle is no longer labelled "(placeholder)".
+
+### Fixed
+- Wishlist product IDs are rejected rather than coerced. `absint( '-5' )` is `5`, so a corrupt or hand-edited cookie value used to resolve to a real but different product.
+
 ## [1.1.0] - 2026-07-28
 
 ### Added

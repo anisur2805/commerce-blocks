@@ -6,7 +6,7 @@ namespace CommerceBlocks\Query;
  * Maps block/REST attributes to a WP_Query for products.
  *
  * Supported attribute keys:
- * - queryType: all|recent|featured|on_sale|best_selling|top_rated|recently_viewed|manual
+ * - queryType: all|recent|featured|on_sale|best_selling|top_rated|recently_viewed|wishlist|manual
  * - number (per page), page
  * - categories[], tags[] (term IDs), include[], exclude[] (product IDs)
  * - orderBy (date|title|price|popularity|rating|menu_order|rand), order (ASC|DESC)
@@ -188,6 +188,16 @@ class ProductQuery {
 				$viewed = array_filter( array_map( 'absint', explode( '|', sanitize_text_field( wp_unslash( $_COOKIE['woocommerce_recently_viewed'] ) ) ) ) );
 			}
 			$args['post__in'] = ! empty( $viewed ) ? $viewed : array( 0 );
+			$args['orderby']  = 'post__in';
+		}
+
+		if ( 'wishlist' === $query_type ) {
+			// post__in of array( 0 ) matches nothing. Leaving it unset instead
+			// would drop the constraint entirely and show the whole catalogue
+			// to a visitor whose wishlist is empty.
+			$wishlisted = \CommerceBlocks\Modules\Wishlist\WishlistStore::get();
+
+			$args['post__in'] = ! empty( $wishlisted ) ? $wishlisted : array( 0 );
 			$args['orderby']  = 'post__in';
 		}
 

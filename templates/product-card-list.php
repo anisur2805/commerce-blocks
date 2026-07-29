@@ -53,6 +53,13 @@ if ( $commerce_blocks_show_badges && ! empty( $commerce_blocks_badges['newBadge'
 
 $commerce_blocks_supports_ajax_cart = $commerce_blocks_product->supports( 'ajax_add_to_cart' ) && $commerce_blocks_product->is_purchasable() && $commerce_blocks_product->is_in_stock();
 
+// Resolved at render time so the button paints its real pressed state instead of
+// correcting itself after hydration. Short-circuited so a hidden button costs no lookup.
+$commerce_blocks_in_wishlist = $commerce_blocks_show_wishlist && \CommerceBlocks\Modules\Wishlist\WishlistStore::has( $commerce_blocks_product->get_id() );
+
+// One label drives both the tooltip and the accessible name so the two can never drift.
+$commerce_blocks_wishlist_label = $commerce_blocks_in_wishlist ? __( 'Remove from wishlist', 'commerce-blocks' ) : __( 'Add to wishlist', 'commerce-blocks' );
+
 $commerce_blocks_gallery_ids = $commerce_blocks_secondary_hover ? $commerce_blocks_product->get_gallery_image_ids() : array();
 ?>
 <li class="<?php echo esc_attr( implode( ' ', array_map( 'sanitize_html_class', $commerce_blocks_classes ) ) ); ?>">
@@ -175,8 +182,8 @@ $commerce_blocks_gallery_ids = $commerce_blocks_secondary_hover ? $commerce_bloc
 						</button>
 					<?php endif; ?>
 					<?php if ( $commerce_blocks_show_wishlist ) : ?>
-						<button type="button" class="cb-card__action cb-card__action--wishlist" data-cb-module="wishlist" data-cb-placeholder="true" aria-disabled="true" title="<?php esc_attr_e( 'Wishlist — available in a future release', 'commerce-blocks' ); ?>">
-							<span class="screen-reader-text"><?php esc_html_e( 'Add to wishlist (coming soon)', 'commerce-blocks' ); ?></span>
+						<button type="button" class="cb-card__action cb-card__action--wishlist<?php echo $commerce_blocks_in_wishlist ? ' is-active' : ''; ?>" data-cb-module="wishlist" data-product-id="<?php echo esc_attr( (string) $commerce_blocks_product->get_id() ); ?>" data-wp-on--click="actions.toggleWishlist" aria-pressed="<?php echo $commerce_blocks_in_wishlist ? 'true' : 'false'; ?>" title="<?php echo esc_attr( $commerce_blocks_wishlist_label ); ?>">
+							<span class="screen-reader-text"><?php echo esc_html( $commerce_blocks_wishlist_label ); ?></span>
 							<span aria-hidden="true" class="dashicons dashicons-heart"></span>
 						</button>
 					<?php endif; ?>

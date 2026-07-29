@@ -450,6 +450,11 @@ class Renderer {
 					'endOfResults'    => __( 'You’ve reached the end.', 'commerce-blocks' ),
 					'quickViewOpened' => __( 'Quick view opened.', 'commerce-blocks' ),
 					'quickViewError'  => __( 'Couldn’t load this product.', 'commerce-blocks' ),
+					'wishlistAdd'     => __( 'Add to wishlist', 'commerce-blocks' ),
+					'wishlistRemove'  => __( 'Remove from wishlist', 'commerce-blocks' ),
+					'wishlistAdded'   => __( 'Added to wishlist', 'commerce-blocks' ),
+					'wishlistRemoved' => __( 'Removed from wishlist', 'commerce-blocks' ),
+					'wishlistFailed'  => __( 'Could not update your wishlist.', 'commerce-blocks' ),
 				),
 			)
 		);
