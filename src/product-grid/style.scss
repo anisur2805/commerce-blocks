@@ -235,10 +235,11 @@
 	box-shadow: var(--cb-elevation-raised), 0 0 0 1px var(--cb-ring-color);
 }
 
-// The image link is `aria-hidden` / `tabindex="-1"`, so image motion has to
-// key off the whole card — hovering the title or the price is still
-// hovering the product.
-.cb-hover-image-zoom .cb-card__inner:hover .cb-card__image,
+// Image motion is scoped to the media box: hovering the title or the price
+// moves the card, not the photo. `:focus-within` stays card-wide because the
+// image link is `aria-hidden` / `tabindex="-1"` and so can never hold focus —
+// without the card-level rule a keyboard user would never see the effect.
+.cb-hover-image-zoom .cb-card__media:hover .cb-card__image,
 .cb-hover-image-zoom .cb-card__inner:focus-within .cb-card__image {
 	transform: scale(1.06);
 }
@@ -252,7 +253,7 @@
 // it fully covers the primary; the primary is deliberately left visible
 // underneath rather than faded out, which would blank the card whenever a
 // product has no gallery image to swap to.
-.cb-card__inner:hover .cb-card__image--secondary,
+.cb-card__media:hover .cb-card__image--secondary,
 .cb-card__inner:focus-within .cb-card__image--secondary {
 	opacity: 1;
 }
@@ -1435,7 +1436,7 @@
 	.cb-hover-card-lift .cb-card__inner:focus-within,
 	.cb-hover-card-zoom .cb-card__inner:hover,
 	.cb-hover-card-zoom .cb-card__inner:focus-within,
-	.cb-hover-image-zoom .cb-card__inner:hover .cb-card__image,
+	.cb-hover-image-zoom .cb-card__media:hover .cb-card__image,
 	.cb-hover-image-zoom .cb-card__inner:focus-within .cb-card__image,
 	.cb-add-to-cart:active,
 	.cb-card__action:active,

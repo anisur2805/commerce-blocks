@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Changed
 - Quick View, Wishlist and Compare buttons are gated on their own display toggles instead of the Add to Cart toggle, which previously removed all three when Add to Cart was switched off.
 - List view renders the secondary hover image and the card action buttons, matching grid.
+- Image hover effects (zoom, secondary-image swap) now trigger from the product image rather than from anywhere on the card, so hovering the title or the price no longer moves the photo. Keyboard focus still triggers them card-wide, because the image link is not focusable. Under the Overlay preset the image fills the tile, so nothing changes there.
 - The block wrapper now goes through `get_block_wrapper_attributes()`, so `align`, spacing and Additional CSS class settings reach the front end.
 - Template variables renamed from the `$cb_` prefix to `$commerce_blocks_`. **Theme template overrides that reference the old names need updating.**
 
