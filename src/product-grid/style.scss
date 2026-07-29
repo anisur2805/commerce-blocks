@@ -1502,7 +1502,9 @@
 	width: min(920px, 100%);
 	max-height: min(88vh, 720px);
 	overflow-y: auto;
-	background: var(--cb-card-bg);
+	// A modal is a surface, not a card. Using --cb-card-bg here made the dialog
+	// inherit whatever colour the author had picked for the cards behind it.
+	background: var(--cb-surface-color);
 	border-radius: var(--cb-card-radius);
 	box-shadow: 0 24px 64px rgba(9, 9, 11, 0.28);
 	padding: var(--cb-space-xl);
@@ -1557,25 +1559,70 @@
 	}
 }
 
+// Height-capped rather than width-filled: a portrait product shot at full column
+// width runs far taller than the copy beside it, which is what left the panel
+// with a column of dead space. Constraining the height and letting the width
+// follow keeps the two columns comparable without cropping the product.
 .cb-quick-view__image {
-	width: 100%;
+	display: block;
+	width: auto;
+	max-width: 100%;
+	max-height: min(52vh, 420px);
 	height: auto;
+	margin-inline: auto;
 	border-radius: var(--cb-image-radius);
 }
 
 .cb-quick-view__thumbs {
 	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
 	gap: var(--cb-space-xs);
 	margin: var(--cb-space-sm) 0 0;
 	padding: 0;
 	list-style: none;
 }
 
+.cb-quick-view__thumb-item {
+	margin: 0;
+}
+
+// The thumbnails are real buttons, so they need button chrome stripped and a
+// visible pressed state — without one there is nothing to say which image the
+// main frame is currently showing.
+.cb-quick-view__thumb {
+	display: block;
+	padding: 0;
+	background: none;
+	border: 2px solid transparent;
+	border-radius: var(--cb-image-radius);
+	cursor: pointer;
+	transition:
+		border-color var(--cb-duration-base) var(--cb-ease-standard),
+		opacity var(--cb-duration-base) var(--cb-ease-standard);
+	opacity: 0.7;
+}
+
+.cb-quick-view__thumb:hover {
+	opacity: 1;
+}
+
+.cb-quick-view__thumb.is-active {
+	border-color: var(--cb-focus-color);
+	opacity: 1;
+}
+
+.cb-quick-view__thumb:focus-visible {
+	outline: 2px solid var(--cb-focus-color);
+	outline-offset: 2px;
+}
+
 .cb-quick-view__thumb img {
+	display: block;
 	width: 64px;
 	height: 64px;
 	object-fit: cover;
-	border-radius: var(--cb-image-radius);
+	border-radius: calc(var(--cb-image-radius) - 2px);
 }
 
 .cb-quick-view__title {
@@ -1587,10 +1634,29 @@
 	color: var(--cb-title-color);
 }
 
+.cb-quick-view__rating {
+	margin-bottom: var(--cb-space-xs);
+}
+
 .cb-quick-view__price {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--cb-space-sm);
 	margin-bottom: var(--cb-space-sm);
 	font-size: 1.25rem;
 	color: var(--cb-price-color);
+}
+
+.cb-quick-view__sale-badge {
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: var(--cb-badge-bg);
+	color: var(--cb-badge-color);
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.6;
+	white-space: nowrap;
 }
 
 .cb-quick-view__description {
@@ -1611,6 +1677,41 @@
 	color: var(--cb-success-color);
 }
 
+.cb-quick-view__terms {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-space-xs);
+	margin: 0 0 var(--cb-space-md);
+	padding: 0;
+	list-style: none;
+	font-size: 0.8125rem;
+}
+
+.cb-quick-view__term a {
+	display: inline-block;
+	padding: 2px 10px;
+	border-radius: 999px;
+	background: var(--cb-subtle-bg);
+	color: var(--cb-muted-color);
+	text-decoration: none;
+}
+
+.cb-quick-view__term a:hover,
+.cb-quick-view__term a:focus-visible {
+	background: var(--cb-hairline-color);
+	color: var(--cb-title-color);
+}
+
+.cb-quick-view__variations-notice {
+	margin-bottom: var(--cb-space-md);
+	padding: var(--cb-space-sm) var(--cb-space-md);
+	border-radius: var(--cb-button-radius);
+	background: var(--cb-subtle-bg);
+	color: var(--cb-muted-color);
+	font-size: 0.8125rem;
+	line-height: 1.5;
+}
+
 .cb-quick-view__actions {
 	display: flex;
 	flex-wrap: wrap;
@@ -1618,8 +1719,111 @@
 	gap: var(--cb-space-md);
 }
 
+.cb-quick-view__qty-field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.cb-quick-view__qty-label {
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: var(--cb-muted-color);
+}
+
+.cb-quick-view__qty {
+	width: 5.5rem;
+	min-height: var(--cb-control-height);
+	padding: 0 var(--cb-space-sm);
+	border: 1px solid var(--cb-hairline-color);
+	border-radius: var(--cb-button-radius);
+	background: var(--cb-surface-color);
+	color: inherit;
+	font-family: inherit;
+	font-size: 0.875rem;
+}
+
+.cb-quick-view__qty:focus-visible {
+	outline: 2px solid var(--cb-focus-color);
+	outline-offset: 1px;
+}
+
+// The quantity label sits above the field, so the button has to drop by the
+// same amount to keep the two baselines aligned.
+.cb-quick-view__qty-field ~ .cb-quick-view__add,
+.cb-quick-view__qty-field ~ .cb-quick-view__external {
+	align-self: flex-end;
+}
+
+// Presets restyle `.cb-add-to-cart` for the card context — minimal, for one,
+// reduces it to an underlined text link. The panel sits inside the same wrapper
+// and would inherit that, so the compound selector out-specifies the preset
+// rules and restores a real button regardless of source order.
+.cb-quick-view .cb-add-to-cart.cb-quick-view__add,
+.cb-quick-view .cb-quick-view__external {
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--cb-control-height);
+	padding: 0 22px;
+	background: var(--cb-button-bg);
+	color: var(--cb-button-color);
+	border: none;
+	border-radius: var(--cb-button-radius);
+	font-family: inherit;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	line-height: 1.2;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.cb-quick-view .cb-add-to-cart.cb-quick-view__add:hover,
+.cb-quick-view .cb-add-to-cart.cb-quick-view__add:focus,
+.cb-quick-view .cb-quick-view__external:hover,
+.cb-quick-view .cb-quick-view__external:focus {
+	background: var(--cb-button-hover-bg);
+	color: var(--cb-button-hover-color);
+	text-decoration: none;
+}
+
+.cb-quick-view .cb-add-to-cart.cb-quick-view__add.is-added {
+	background: var(--cb-success-color);
+	color: #fff;
+}
+
 .cb-quick-view__permalink {
+	color: var(--cb-muted-color);
 	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.cb-quick-view__permalink:hover,
+.cb-quick-view__permalink:focus-visible {
+	color: var(--cb-title-color);
+}
+
+// Where the panel cannot add to cart — variable, grouped — the link out is the
+// only action left, so it takes the button treatment instead of trailing after
+// one as a footnote.
+.cb-quick-view__permalink.is-primary {
+	min-height: var(--cb-control-height);
+	display: inline-flex;
+	align-items: center;
+	padding: 0 22px;
+	border-radius: var(--cb-button-radius);
+	background: var(--cb-button-bg);
+	color: var(--cb-button-color);
+	font-size: 0.9375rem;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.cb-quick-view__permalink.is-primary:hover,
+.cb-quick-view__permalink.is-primary:focus-visible {
+	background: var(--cb-button-hover-bg);
+	color: var(--cb-button-hover-color);
 }
 
 .cb-quick-view__loading,

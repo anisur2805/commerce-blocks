@@ -6,7 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ## [1.1.0] - 2026-07-28
 
 ### Added
-- Quick View: opens a product panel in an accessible modal without leaving the grid. Focus is trapped while open, Escape closes, and focus returns to the button that opened it. Simple in-stock products can be added to the cart directly from the panel; variable, grouped and external products link out to the full product page, where their variation pickers live.
+- Quick View: opens a product panel in an accessible modal without leaving the grid. Focus is trapped while open, Escape closes, and focus returns to the button that opened it. Simple in-stock products can be added to the cart directly from the panel, with a quantity field bounded by the product's own purchase limits and stock; variable, grouped and external products link out to the full product page, where their variation pickers live.
+- Quick View gallery: thumbnails switch the panel's main image without a page load or a second request.
+- Quick View detail: stock state (including backorder), SKU, rating, discount percentage, and category/tag links.
 - REST endpoint `GET /commerce-blocks/v1/products/<id>/quick-view` returning the server-rendered panel markup. Product visibility mirrors the catalogue rules, so Quick View cannot surface a product the grid itself would not show.
 - Theme-overridable `quick-view.php` template and a `commerce-blocks/quick_view_details` action for extending the panel.
 - `bin/build-dist.sh` (`npm run build:dist`) producing a distributable that excludes development tooling.
@@ -23,6 +25,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Badges anchor to the product image in list view instead of the far edge of the row.
 - Attribute schema now validates enums and numeric bounds, so invalid values are rejected rather than producing dead CSS classes.
 - `uninstall.php` uses `delete_metadata()` instead of direct `$wpdb` queries.
+- Quick View's add-to-cart button did nothing. It was bound with an Interactivity directive, but the panel body is injected with `innerHTML`, which the runtime never hydrates. The panel's controls now use plain listeners over the same add-to-cart routine the cards use.
+- Quick View took its dialog background from `--cb-card-bg` and its button styling from the active card preset, so the panel picked up the card colour and, under the Minimal preset, rendered its buttons as bare text links. The modal now styles itself as its own surface.
+- The Quick View main image is height-capped, so a portrait product photo no longer leaves a column of empty space beside the details.
 
 ### Security
 - `include`/`exclude` product ID lists are capped at 100 entries, bounding the generated `IN` / `NOT IN` clauses.

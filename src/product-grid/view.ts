@@ -108,6 +108,22 @@ interface RuntimeState {
 	quickViewAbort?: AbortController;
 	/** Bound keydown handler, so it can be detached on close. */
 	quickViewKeydown?: ( event: KeyboardEvent ) => void;
+	/**
+	 * Aborts every listener attached to injected Quick View markup.
+	 *
+	 * The panel body is filled with innerHTML, which the Interactivity runtime
+	 * never hydrates, so its controls are wired with plain listeners instead.
+	 * One controller owns all of them: aborting it detaches the lot.
+	 */
+	quickViewBindings?: AbortController;
+	/**
+	 * Label-reset timer for the panel's add-to-cart.
+	 *
+	 * Deliberately a separate slot from `labelTimer`: a card and the panel can
+	 * each be mid-reset, and a single slot would let one cancel the other's
+	 * reset and strand its label on "Added to cart".
+	 */
+	quickViewLabelTimer?: ReturnType< typeof setTimeout >;
 }
 
 const runtimes = new WeakMap< HTMLElement, RuntimeState >();
@@ -462,7 +478,11 @@ async function refreshGrid(
 	}
 }
 
-async function addToCartRequest( productId: number, retry = false ): Promise< Response > {
+async function addToCartRequest(
+	productId: number,
+	quantity = 1,
+	retry = false
+): Promise< Response > {
 	const headers: Record< string, string > = {
 		'Content-Type': 'application/json',
 		Nonce: endpoints.storeApiNonce,
@@ -472,7 +492,7 @@ async function addToCartRequest( productId: number, retry = false ): Promise< Re
 		method: 'POST',
 		headers,
 		credentials: 'same-origin',
-		body: JSON.stringify( { id: productId, quantity: 1 } ),
+		body: JSON.stringify( { id: productId, quantity } ),
 	} );
 
 	// Invalid/expired nonce or cart token → refresh the cart session, retry once.
@@ -485,10 +505,98 @@ async function addToCartRequest( productId: number, retry = false ): Promise< Re
 		} catch {
 			// Fall through to retry with the same credentials.
 		}
-		return addToCartRequest( productId, true );
+		return addToCartRequest( productId, quantity, true );
 	}
 
 	return response;
+}
+
+/**
+ * Quantity to add for a given add-to-cart button.
+ *
+ * Only the Quick View panel renders a quantity field, so the lookup is scoped
+ * to the panel body: a card button can never pick up the panel's value, and a
+ * panel without the input (product types that cannot be added with a quantity)
+ * falls back to 1. Anything non-numeric, zero, negative or fractional collapses
+ * to a positive integer via toPositiveInt().
+ */
+function readQuantity( button: HTMLElement ): number {
+	const panelBody = button.closest< HTMLElement >( '[data-cb-quick-view-body]' );
+	const input = panelBody?.querySelector< HTMLInputElement >( '[data-cb-qv-qty]' ) ?? null;
+	if ( ! input ) {
+		return 1;
+	}
+	return toPositiveInt( input.value, 1 );
+}
+
+/**
+ * Add a product to the cart from a given button.
+ *
+ * Extracted from `actions.addToCart` so the Quick View panel can reuse it. The
+ * action itself can only run inside the Interactivity runtime (it needs
+ * getElement()), but injected panel markup is never hydrated, so its button is
+ * wired with a plain listener that calls straight into here.
+ *
+ * @param button   The activated add-to-cart button.
+ * @param timerKey Runtime slot holding this button's label-reset timer.
+ */
+async function performAddToCart(
+	button: HTMLButtonElement,
+	timerKey: 'labelTimer' | 'quickViewLabelTimer' = 'labelTimer'
+): Promise< void > {
+	const productId = parseInt( button.dataset.productId || '0', 10 );
+	if ( ! productId || button.disabled ) return;
+
+	const root = rootOf( button );
+	const runtime = root ? runtimeFor( root ) : null;
+	const label = button.querySelector( '.cb-add-to-cart__label' );
+	const originalText = label?.textContent || '';
+	const quantity = readQuantity( button );
+
+	// Pin the current width so swapping the label can't reflow the card.
+	button.style.minWidth = `${ Math.round( button.getBoundingClientRect().width ) }px`;
+	button.disabled = true;
+	button.setAttribute( 'aria-busy', 'true' );
+	if ( label ) label.textContent = i18n( 'loading' ) || originalText;
+
+	const settle = () => {
+		button.disabled = false;
+		button.removeAttribute( 'aria-busy' );
+	};
+	const resetLabel = () => {
+		if ( label ) label.textContent = originalText;
+		button.classList.remove( 'is-added' );
+		button.style.removeProperty( 'min-width' );
+	};
+	if ( runtime?.[ timerKey ] ) {
+		clearTimeout( runtime[ timerKey ] );
+	}
+
+	try {
+		const response = await addToCartRequest( productId, quantity );
+		if ( ! response.ok ) {
+			throw new Error( `HTTP ${ response.status }` );
+		}
+		// Re-enable straight away: the confirmation is a label state,
+		// not a reason to keep the control dead for two seconds.
+		settle();
+		if ( label ) label.textContent = i18n( 'added' ) || originalText;
+		button.classList.add( 'is-added' );
+		// Announce through the block's live region — a silent label
+		// swap is invisible to a screen reader.
+		state.announcement = i18n( 'added' );
+		document.dispatchEvent( new CustomEvent( 'commerce-blocks:cart-updated', { bubbles: true, detail: { productId, quantity } } ) );
+		document.body.dispatchEvent( new CustomEvent( 'wc-blocks_added_to_cart', { bubbles: true } ) );
+	} catch {
+		settle();
+		if ( label ) label.textContent = i18n( 'retry' ) || originalText;
+		state.announcement = i18n( 'error' );
+	}
+
+	const timer = setTimeout( resetLabel, 2000 );
+	if ( runtime ) {
+		runtime[ timerKey ] = timer;
+	}
 }
 
 /**
@@ -545,6 +653,64 @@ function trapFocus( dialog: HTMLElement, event: KeyboardEvent ): void {
 	}
 }
 
+/**
+ * Swap the panel's main image for the one a thumbnail points at.
+ *
+ * The thumbnail strip carries the full-size source triple in data attributes so
+ * the swap needs no second request: the browser already has the candidates and
+ * picks from the new srcset itself.
+ */
+function selectQuickViewThumb( body: HTMLElement, thumb: HTMLElement ): void {
+	const main = body.querySelector< HTMLImageElement >( '[data-cb-qv-main]' );
+	if ( ! main ) return;
+
+	const { fullSrc, fullSrcset, fullSizes, fullAlt } = thumb.dataset;
+	if ( ! fullSrc ) return;
+
+	// srcset wins over src in every modern browser, so a stale one would pin the
+	// old image. Clear it before assigning, and drop it entirely when empty.
+	main.removeAttribute( 'srcset' );
+	main.src = fullSrc;
+	if ( fullSrcset ) main.srcset = fullSrcset;
+	if ( fullSizes ) main.sizes = fullSizes;
+	main.alt = fullAlt || '';
+
+	body.querySelectorAll< HTMLElement >( '[data-cb-qv-thumb]' ).forEach( ( el ) => {
+		const isActive = el === thumb;
+		el.classList.toggle( 'is-active', isActive );
+		el.setAttribute( 'aria-pressed', isActive ? 'true' : 'false' );
+	} );
+}
+
+/**
+ * Wire the controls inside freshly injected panel markup.
+ *
+ * The panel body is filled with innerHTML, and the Interactivity runtime only
+ * hydrates markup that was present at page load — directives inside it would
+ * never bind. Plain listeners are used instead, all owned by one AbortController
+ * so closing the panel detaches them in a single call.
+ */
+function bindQuickViewPanel( root: HTMLElement, body: HTMLElement ): void {
+	const runtime = runtimeFor( root );
+	runtime.quickViewBindings?.abort();
+	const bindings = new AbortController();
+	runtime.quickViewBindings = bindings;
+	const { signal } = bindings;
+
+	const add = body.querySelector< HTMLButtonElement >( '[data-cb-qv-add]' );
+	if ( add ) {
+		add.addEventListener(
+			'click',
+			() => void performAddToCart( add, 'quickViewLabelTimer' ),
+			{ signal }
+		);
+	}
+
+	body.querySelectorAll< HTMLElement >( '[data-cb-qv-thumb]' ).forEach( ( thumb ) => {
+		thumb.addEventListener( 'click', () => selectQuickViewThumb( body, thumb ), { signal } );
+	} );
+}
+
 function closeQuickViewPanel( root: HTMLElement ): void {
 	const { panel, body } = quickViewEls( root );
 	const runtime = runtimeFor( root );
@@ -552,6 +718,12 @@ function closeQuickViewPanel( root: HTMLElement ): void {
 
 	runtime.quickViewAbort?.abort();
 	runtime.quickViewAbort = undefined;
+	runtime.quickViewBindings?.abort();
+	runtime.quickViewBindings = undefined;
+	if ( runtime.quickViewLabelTimer ) {
+		clearTimeout( runtime.quickViewLabelTimer );
+		runtime.quickViewLabelTimer = undefined;
+	}
 
 	if ( runtime.quickViewKeydown ) {
 		document.removeEventListener( 'keydown', runtime.quickViewKeydown );
@@ -717,6 +889,7 @@ const productGridStore = store( 'commerce-blocks', {
 				// First-party markup: rendered by our own REST endpoint through the
 				// same escaped WooCommerce templates the grid uses.
 				body.innerHTML = data.html || '';
+				bindQuickViewPanel( root, body );
 				state.announcement = i18n( 'quickViewOpened' );
 
 				// Focus the first control in the freshly injected panel so keyboard
@@ -739,59 +912,7 @@ const productGridStore = store( 'commerce-blocks', {
 
 		async addToCart() {
 			const { ref } = getElement();
-			const button = ref as HTMLButtonElement;
-			const productId = parseInt( button.dataset.productId || '0', 10 );
-			if ( ! productId || button.disabled ) return;
-
-			const root = rootOf( button );
-			const runtime = root ? runtimeFor( root ) : null;
-			const label = button.querySelector( '.cb-add-to-cart__label' );
-			const originalText = label?.textContent || '';
-
-			// Pin the current width so swapping the label can't reflow the card.
-			button.style.minWidth = `${ Math.round( button.getBoundingClientRect().width ) }px`;
-			button.disabled = true;
-			button.setAttribute( 'aria-busy', 'true' );
-			if ( label ) label.textContent = i18n( 'loading' ) || originalText;
-
-			const settle = () => {
-				button.disabled = false;
-				button.removeAttribute( 'aria-busy' );
-			};
-			const resetLabel = () => {
-				if ( label ) label.textContent = originalText;
-				button.classList.remove( 'is-added' );
-				button.style.removeProperty( 'min-width' );
-			};
-			if ( runtime?.labelTimer ) {
-				clearTimeout( runtime.labelTimer );
-			}
-
-			try {
-				const response = await addToCartRequest( productId );
-				if ( ! response.ok ) {
-					throw new Error( `HTTP ${ response.status }` );
-				}
-				// Re-enable straight away: the confirmation is a label state,
-				// not a reason to keep the control dead for two seconds.
-				settle();
-				if ( label ) label.textContent = i18n( 'added' ) || originalText;
-				button.classList.add( 'is-added' );
-				// Announce through the block's live region — a silent label
-				// swap is invisible to a screen reader.
-				state.announcement = i18n( 'added' );
-				document.dispatchEvent( new CustomEvent( 'commerce-blocks:cart-updated', { bubbles: true, detail: { productId } } ) );
-				document.body.dispatchEvent( new CustomEvent( 'wc-blocks_added_to_cart', { bubbles: true } ) );
-			} catch {
-				settle();
-				if ( label ) label.textContent = i18n( 'retry' ) || originalText;
-				state.announcement = i18n( 'error' );
-			}
-
-			const timer = setTimeout( resetLabel, 2000 );
-			if ( runtime ) {
-				runtime.labelTimer = timer;
-			}
+			await performAddToCart( ref as HTMLButtonElement );
 		},
 	},
 	callbacks: {

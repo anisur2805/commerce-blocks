@@ -25,7 +25,7 @@ The technical spine is server-side rendering (SSR) with the WordPress Interactiv
 * Pagination: numbered, load more, and infinite scroll
 * AJAX add-to-cart from the grid
 * Sale and new badges with configurable text and positioning
-* Quick View modal with add-to-cart for simple products
+* Quick View modal with an image gallery, quantity, stock detail, and add-to-cart for simple products
 * Curated style controls with CSS custom properties
 * Fully accessible (WCAG 2.1 AA target)
 * RTL-ready
@@ -61,8 +61,9 @@ Yes. The plugin uses CSS custom properties for all themeable values, and templat
 == Changelog ==
 
 = 1.1.0 =
-* Added Quick View: view a product in an accessible modal without leaving the grid, with add-to-cart for simple products.
+* Added Quick View: view a product in an accessible modal without leaving the grid, with a thumbnail gallery, quantity, stock detail, categories and tags, and add-to-cart for simple products.
 * Added the `commerce-blocks/v1/products/<id>/quick-view` REST endpoint and an overridable `quick-view.php` template.
+* Fixed the Quick View add-to-cart button doing nothing, and the panel picking up card colours and card button styling from the active style preset.
 * Fixed add-to-cart failing with a 401 because the front-end runtime data was never printed.
 * Fixed Quick View, Wishlist and Compare buttons disappearing when Add to Cart was switched off.
 * Fixed Dashicons not loading for logged-out visitors, which left the card action buttons blank.
