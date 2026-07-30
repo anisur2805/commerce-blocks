@@ -1570,11 +1570,13 @@
 	// no box of its own, so it is the one thing in the row that can give way.
 	flex: 0 1 auto;
 	min-height: 0;
-	padding: 0;
+	padding: 6px 12px;
+	border: 1px solid #c36;
+	border-radius: 3px;
 	background: transparent;
 	color: var(--cb-title-color);
 	font-weight: 600;
-	text-decoration: underline;
+	text-decoration: none;
 	text-underline-offset: 4px;
 	text-decoration-thickness: 1px;
 	text-decoration-color: color-mix(in srgb, var(--cb-title-color) 30%, transparent);
@@ -2326,6 +2328,7 @@
 	font-size: 0.9375rem;
 	font-weight: 600;
 	line-height: 1.35;
+	text-align: left;
 }
 
 .cb-compare__remove {
@@ -2333,7 +2336,8 @@
 	inset-block-start: 0;
 	inset-inline-end: var(--cb-space-xs);
 	width: 26px;
-	height: 26px;
+	height: auto;
+	margin-top: 12px;
 	background: var(--cb-surface-color);
 	border: 1px solid var(--cb-hairline-color);
 	border-radius: 50%;
