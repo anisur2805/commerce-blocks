@@ -353,6 +353,7 @@ export default function Edit( { attributes, setAttributes } ) {
 		excludeNoImage,
 		layout,
 		enableViewSwitcher,
+		enableFilters,
 		columns,
 		gap,
 		preset,
@@ -491,6 +492,12 @@ export default function Edit( { attributes, setAttributes } ) {
 						label={ __( 'Show grid/list switcher', 'commerce-blocks' ) }
 						checked={ enableViewSwitcher }
 						onChange={ ( value ) => setAttributes( { enableViewSwitcher: value } ) }
+					/>
+					<ToggleControl
+						label={ __( 'Show filter bar', 'commerce-blocks' ) }
+						help={ __( 'Category, price, on-sale and search controls above the grid.', 'commerce-blocks' ) }
+						checked={ enableFilters }
+						onChange={ ( value ) => setAttributes( { enableFilters: value } ) }
 					/>
 					{ /* Columns only apply to the grid layout — list is always a
 					     single column, so showing these for list would offer

@@ -4,7 +4,7 @@ Tags: woocommerce, product-grid, gutenberg-blocks, storefront, ecommerce
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,6 +62,11 @@ Yes. The plugin uses CSS custom properties for all themeable values, and templat
 
 == Changelog ==
 
+= 1.4.1 =
+* Fixed a wishlist grid showing "No products found" after switching between grid and list, filtering or changing page, and the wishlist REST endpoint reporting an empty list for signed-in shoppers. Our requests were not sending the REST nonce, so WordPress treated them as coming from a logged-out visitor.
+* Fixed the grid squeezing four columns into a block theme's narrow content area, which produced tiny cards and an "Add to …" button. Columns now respond to the space the block actually has, not to the window size.
+* Added a "Show filter bar" toggle, and turned it off on the auto-created Wishlist page along with the grid/list switcher.
+
 = 1.4.0 =
 * Added Compare. The compare button on each card now works: pick up to four products and see them side by side in a table with price, rating, availability, SKU and every attribute any of them has.
 * Added a compare bar that appears once you pick something, with the count, a Compare button and Clear.
@@ -101,6 +106,9 @@ Yes. The plugin uses CSS custom properties for all themeable values, and templat
 * Initial release: Product Grid/List block with query builder, live AJAX filtering, numbered/load-more/infinite-scroll pagination, AJAX add-to-cart, badges, curated style controls, starter patterns, and theme-overridable templates.
 
 == Upgrade Notice ==
+
+= 1.4.1 =
+Fixes wishlist grids appearing empty after any filter or view change, and the grid rendering four cramped columns in block themes.
 
 = 1.4.0 =
 Adds a working Compare feature. No breaking changes.

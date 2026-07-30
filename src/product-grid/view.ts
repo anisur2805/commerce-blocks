@@ -103,6 +103,21 @@ const endpoints = {
 	wpNonce: window.commerceBlocksData?.wpNonce || '',
 };
 
+/**
+ * Headers every request to our own REST namespace must carry.
+ *
+ * The nonce is not optional on reads. WordPress authenticates a cookie request
+ * only when a nonce is present: `rest_cookie_check_errors()` calls
+ * `wp_set_current_user( 0 )` when there is none, treating a signed-in shopper as
+ * a guest. Without it the Wishlist query type answers from the *guest* cookie
+ * and returns nothing, so switching view or changing page on a wishlist grid
+ * emptied it — the products were never gone, the request just asked as
+ * somebody else.
+ */
+function restHeaders( extra: Record< string, string > = {} ): Record< string, string > {
+	return { Accept: 'application/json', 'X-WP-Nonce': endpoints.wpNonce, ...extra };
+}
+
 /** Delay before an in-flight request may show any loading affordance. */
 const LOADING_GRACE_MS = 140;
 
@@ -266,7 +281,7 @@ async function fetchProducts(
 	try {
 		const response = await fetch( url.toString(), {
 			signal: controller.signal,
-			headers: { Accept: 'application/json' },
+			headers: restHeaders(),
 			credentials: 'same-origin',
 		} );
 		if ( ! response.ok ) {
@@ -878,9 +893,7 @@ function applyCompareState( result: CompareResponse ): void {
 async function compareRequest( body: Record< string, unknown > | null ): Promise< CompareResponse > {
 	const response = await fetch( endpoints.compare, {
 		method: body ? 'POST' : 'GET',
-		headers: body
-			? { 'Content-Type': 'application/json', 'X-WP-Nonce': endpoints.wpNonce }
-			: { Accept: 'application/json' },
+		headers: body ? restHeaders( { 'Content-Type': 'application/json' } ) : restHeaders(),
 		credentials: 'same-origin',
 		body: body ? JSON.stringify( body ) : undefined,
 	} );
@@ -1267,7 +1280,7 @@ async function performQuickViewOpen( button: HTMLElement ): Promise< void > {
 	try {
 		const response = await fetch(
 			`${ endpoints.rest }/${ productId }/quick-view`,
-			{ signal: controller.signal, headers: { Accept: 'application/json' } }
+			{ signal: controller.signal, headers: restHeaders(), credentials: 'same-origin' }
 		);
 		if ( ! response.ok ) {
 			throw new Error( `HTTP ${ response.status }` );

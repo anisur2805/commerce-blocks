@@ -98,7 +98,11 @@ class Wishlist implements Module {
 				'post_name'      => 'wishlist',
 				'post_status'    => 'publish',
 				'post_type'      => 'page',
-				'post_content'   => '<!-- wp:commerce-blocks/product-grid {"queryType":"wishlist","number":24,"display":{"wishlist":true},"enableUrlState":false} /-->',
+				// Wide, and without the filter bar or the view switcher. A block
+				// theme constrains post content to ~620-650px, which is not enough
+				// for a product grid; and a wishlist is a short personal list, not
+				// a catalogue to search and filter.
+				'post_content'   => '<!-- wp:commerce-blocks/product-grid {"align":"wide","queryType":"wishlist","number":24,"display":{"wishlist":true},"enableFilters":false,"enableViewSwitcher":false,"enableUrlState":false} /-->',
 				'comment_status' => 'closed',
 				'ping_status'    => 'closed',
 			)

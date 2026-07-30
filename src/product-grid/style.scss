@@ -90,6 +90,10 @@
 	--cb-grid-row-gap: var(--cb-grid-gap);
 	--cb-media-gap: var(--cb-space-md);
 	--cb-control-height: 40px;
+	// Floor below which a card stops being a product card and becomes a
+	// thumbnail with debris under it. The author's column count still wins
+	// whenever it fits.
+	--cb-card-min: 180px;
 
 	position: relative;
 
@@ -145,21 +149,70 @@
 	list-style: none;
 }
 
-.cb-layout-grid .cb-grid__list {
-	grid-template-columns: repeat(var(--cb-columns-desktop), minmax(0, 1fr));
+// Columns follow the *container*, not the viewport.
+//
+// This is the axis that actually matters and the one the block previously got
+// wrong. A block theme constrains post content hard — Twenty Twenty-Three,
+// -Four and -Five set `contentSize` to 650px, 620px and 645px — so four columns
+// in a 1400px window are four columns inside 645px: ~145px cards, an add-to-cart
+// label with nowhere to go, and an action row that cannot fit on one line. The
+// same block in Astra or Hello Elementor, whose content area is nearly twice as
+// wide, looked fine. Viewport media queries cannot tell those two apart; a
+// container query is asking the right question.
+//
+// `--cb-card-min` is the floor below which a card stops being a product card and
+// starts being a thumbnail with debris under it. The author's column count still
+// wins whenever it fits.
+// Deliberately on .cb-grid and not on the block root: `container-type` implies
+// `contain: layout`, which makes the element a containing block for every
+// `position: fixed` descendant. The compare bar and the Quick View dialog are
+// both fixed and both live inside the block root, so containing them there
+// would pin them to the grid instead of the viewport.
+.cb-grid {
+	container-type: inline-size;
+	container-name: cb-grid;
 }
 
-@media (max-width: 781px) {
+.cb-layout-grid .cb-grid__list {
+	grid-template-columns: repeat(
+		auto-fill,
+		minmax(max(var(--cb-card-min), calc((100% - (var(--cb-columns-desktop) - 1) * var(--cb-grid-gap)) / var(--cb-columns-desktop))), 1fr)
+	);
+}
+
+@container cb-grid (max-width: 781px) {
 
 	.cb-layout-grid .cb-grid__list {
-		grid-template-columns: repeat(var(--cb-columns-tablet), minmax(0, 1fr));
+		grid-template-columns: repeat(
+			auto-fill,
+			minmax(max(var(--cb-card-min), calc((100% - (var(--cb-columns-tablet) - 1) * var(--cb-grid-gap)) / var(--cb-columns-tablet))), 1fr)
+		);
 	}
 }
 
-@media (max-width: 480px) {
+@container cb-grid (max-width: 480px) {
 
 	.cb-layout-grid .cb-grid__list {
 		grid-template-columns: repeat(var(--cb-columns-mobile), minmax(0, 1fr));
+	}
+}
+
+// Fallback for browsers without container queries: the old viewport behaviour,
+// which is wrong about narrow containers but right about narrow windows.
+@supports not (container-type: inline-size) {
+
+	@media (max-width: 781px) {
+
+		.cb-layout-grid .cb-grid__list {
+			grid-template-columns: repeat(var(--cb-columns-tablet), minmax(0, 1fr));
+		}
+	}
+
+	@media (max-width: 480px) {
+
+		.cb-layout-grid .cb-grid__list {
+			grid-template-columns: repeat(var(--cb-columns-mobile), minmax(0, 1fr));
+		}
 	}
 }
 
@@ -537,7 +590,9 @@
 	// push the action chips out of the card.
 	min-width: 0;
 	min-height: var(--cb-control-height);
-	padding: 0 18px;
+	// 14px, not 18px: at the narrow end of the column range the old padding was
+	// reserving 36px the label needed.
+	padding: 0 14px;
 	background: var(--cb-button-bg);
 	color: var(--cb-button-color);
 	border: none;
@@ -555,12 +610,14 @@
 		transform var(--cb-duration-fast) var(--cb-ease-out),
 		box-shadow var(--cb-duration-base) var(--cb-ease-standard);
 
-	// Truncate rather than wrap to two lines: the row's height is what aligns
-	// the buttons across a grid of unequal cards.
+	// Never truncated. "Add to cart" clipped to "Add to …" is not a smaller
+	// button, it is a button that no longer says what it does — and it was the
+	// visible symptom of the real bug, which was the card being 145px wide.
+	// Cards are floored at --cb-card-min now, so the label fits; if a locale or
+	// a "Select options" label still runs long, it wraps.
 	.cb-add-to-cart__label {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 
 	&:hover,

@@ -3,6 +3,17 @@
 All notable changes to Commerce Blocks are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.4.1] - 2026-07-30
+
+### Fixed
+- **A wishlist grid emptied itself on any client-side update.** Switching grid/list, filtering or changing page returned "No products found", and `GET /commerce-blocks/v1/wishlist` answered `{"items":[],"count":0}` for a signed-in shopper who plainly had saved products. Neither the list nor the endpoint was at fault: our REST reads sent cookies but no `X-WP-Nonce`, and WordPress authenticates a cookie request only when a nonce is present — `rest_cookie_check_errors()` calls `wp_set_current_user( 0 )` when there is none. The request was asking as a guest, so it got the guest cookie's empty list. Proven with one cookie and one URL: without the nonce `found 0`, with it `found 4`. Every request to our own namespace now carries the nonce.
+- **Columns followed the viewport instead of the container.** Block themes constrain post content hard — Twenty Twenty-Three, -Four and -Five set `contentSize` to 650px, 620px and 645px — so a four-column grid in a 1400px window was four columns inside 645px: ~145px cards, an "Add to cart" clipped to "Add to …", and an action row that could not fit on one line. The same block in Astra or Hello Elementor, with nearly twice the content width, looked correct, which is why this read as a theme bug. Columns are now driven by a container query with a `--cb-card-min` floor of 180px, so a narrow container drops to fewer columns instead of thinner cards.
+- The add-to-cart label is never truncated. Clipping "Add to cart" to "Add to …" is not a smaller button, it is a button that no longer says what it does.
+
+### Added
+- `enableFilters` attribute and a "Show filter bar" toggle. A wishlist or recently-viewed page is a short personal list, not a catalogue to search and filter.
+- The auto-created Wishlist page is now wide-aligned with the filter bar and view switcher off. Existing pages are untouched.
+
 ## [1.4.0] - 2026-07-30
 
 ### Added

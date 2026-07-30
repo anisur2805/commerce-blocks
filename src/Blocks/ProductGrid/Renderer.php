@@ -95,19 +95,20 @@ class Renderer {
 			|| in_array( $attributes['queryType'], array( 'wishlist', 'recently_viewed' ), true );
 
 		if ( $per_visitor && ! defined( 'DONOTCACHEPAGE' ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Deliberately unprefixed: DONOTCACHEPAGE is the shared contract WP Super Cache, W3 Total Cache, Batcache and others read. A prefixed constant would be read by nothing.
 			define( 'DONOTCACHEPAGE', true );
 		}
 
 		$query = ProductQuery::build( $attributes );
 
-		$layout         = $attributes['layout'];
-		$preset         = $attributes['preset'];
-		$hover          = $attributes['hover'];
-		$pagination     = $attributes['pagination'];
-		$columns        = $attributes['columns'];
-		$max_pages      = (int) $query->max_num_pages;
-		$current_page   = max( 1, absint( $attributes['page'] ?? 1 ) );
-		$found          = (int) $query->found_posts;
+		$layout       = $attributes['layout'];
+		$preset       = $attributes['preset'];
+		$hover        = $attributes['hover'];
+		$pagination   = $attributes['pagination'];
+		$columns      = $attributes['columns'];
+		$max_pages    = (int) $query->max_num_pages;
+		$current_page = max( 1, absint( $attributes['page'] ?? 1 ) );
+		$found        = (int) $query->found_posts;
 
 		$wrapper_classes = array(
 			'cb-product-grid',
@@ -140,8 +141,12 @@ class Renderer {
 		// Toolbar cluster: wishlist link + view switcher.
 		$output .= self::render_toolbar_end( $attributes, $layout );
 
-		// Filters bar.
-		$output .= self::render_filters_bar();
+		// Filters bar. Not every grid is a catalogue: a wishlist or a
+		// recently-viewed page is a short, personal list where a category and
+		// price filter is chrome around four products.
+		if ( $attributes['enableFilters'] ) {
+			$output .= self::render_filters_bar();
+		}
 
 		// Live region for result announcements.
 		$output .= '<div class="cb-live-region screen-reader-text" role="status" aria-live="polite" data-wp-text="state.announcement">';
@@ -419,6 +424,7 @@ class Renderer {
 				'excludeNoImage'     => false,
 				'layout'             => 'grid',
 				'enableViewSwitcher' => true,
+				'enableFilters'      => true,
 				'columns'            => self::COLUMNS_DEFAULTS,
 				'gap'                => 24,
 				'preset'             => 'classic',
@@ -631,7 +637,7 @@ class Renderer {
 					'number'     => 100,
 				)
 			);
-			$tags = get_terms(
+			$tags       = get_terms(
 				array(
 					'taxonomy'   => 'product_tag',
 					'hide_empty' => true,
