@@ -1,0 +1,68 @@
+=== Commerce Blocks ===
+Contributors: anisurrahman
+Tags: woocommerce, product-grid, gutenberg-blocks, storefront, ecommerce
+Requires at least: 6.5
+Tested up to: 6.9
+Requires PHP: 7.4
+Stable tag: 1.0.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+A modern, SSR-first, block-native WooCommerce product-grid plugin with live filtering, pagination, and AJAX add-to-cart.
+
+== Description ==
+
+Commerce Blocks is a WooCommerce extension that provides a highly configurable Product Grid/List Gutenberg block. It lets store owners display products anywhere (shop page, archives, landing pages, homepages) with a rich query builder, layout presets, styling controls, live AJAX filtering, multiple pagination modes, and AJAX add-to-cart.
+
+The technical spine is server-side rendering (SSR) with the WordPress Interactivity API powering all client-side interactivity — giving you SEO-friendly, fast first paint and a modern, no-jQuery interactive experience.
+
+== Features ==
+
+* Product Grid and List layouts
+* Rich query builder (All, Recent, Featured, On Sale, Best Selling, Top Rated, Recently Viewed, Manual)
+* Responsive column controls (desktop, tablet, mobile)
+* Live AJAX filtering by category, tag, price range, and keyword search
+* Pagination: numbered, load more, and infinite scroll
+* AJAX add-to-cart from the grid
+* Sale and new badges with configurable text and positioning
+* Curated style controls with CSS custom properties
+* Fully accessible (WCAG 2.1 AA target)
+* RTL-ready
+* Theme-overridable templates
+* Modular architecture for extending with Quick View, Wishlist, Compare, and more
+* HPOS (High-Performance Order Storage) compatible
+
+== Installation ==
+
+1. Upload the `commerce-blocks` folder to the `/wp-content/plugins/` directory
+2. Activate the plugin through the 'Plugins' screen in WordPress
+3. Add the **Product Grid** block to any page or post from the block inserter
+4. Configure the block settings from the editor sidebar
+
+== Frequently Asked Questions ==
+
+= Does this plugin require WooCommerce? =
+Yes. Commerce Blocks is a WooCommerce extension and requires WooCommerce 8.0 or later to function.
+
+= Is the grid SEO-friendly? =
+Yes. The grid is server-side rendered by default, which means it works without JavaScript and is fully indexable by search engines. JavaScript enhances the experience with live filtering and pagination.
+
+= Can I customize the appearance? =
+Yes. The plugin uses CSS custom properties for all themeable values, and templates are overridable by your theme via `yourtheme/commerce-blocks/{template}.php`.
+
+== Screenshots ==
+
+1. Product Grid block in the editor with the Query panel open and a live server-side preview.
+2. Front-end grid with sale/new badges, hover effects, and the add-to-cart button.
+3. Live AJAX filtering bar (category, tag, price, on-sale, search) with numbered pagination.
+4. Style panel — curated color and typography controls serialized to CSS custom properties.
+
+== Changelog ==
+
+= 1.0.0 =
+* Initial release: Product Grid/List block with query builder, live AJAX filtering, numbered/load-more/infinite-scroll pagination, AJAX add-to-cart, badges, curated style controls, starter patterns, and theme-overridable templates.
+
+== Upgrade Notice ==
+
+= 1.0.0 =
+Initial release of Commerce Blocks.

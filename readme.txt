@@ -64,7 +64,8 @@ Yes. The plugin uses CSS custom properties for all themeable values, and templat
 
 = 1.5.0 =
 * Added three more card presets — Bordered, Spotlight and Split — for six in total. Bordered is a flat outlined card with a full-bleed image; Spotlight keeps the card quiet and reveals the action buttons over the image on hover or keyboard focus; Split puts the image beside the text in a compact horizontal card.
-* Added typography controls for the title, price, description and add-to-cart button: font size, line height, weight, letter spacing and text transform.
+* Added typography controls for the title, price, description and add-to-cart button: font family, size, line height, weight, letter spacing and text transform. Each element's controls open in a popover with its own Reset, and a dot marks the elements you have customised.
+* The font family list holds the families your theme or the Font Library has registered, plus stacks that need no webfont. Nothing is loaded from a third party.
 * Font size and line height can be set separately for desktop, tablet and mobile. The size that applies is chosen from the width the grid actually has, so a grid inside a narrow theme content area gets the smaller size even on a wide screen.
 * Theme CSS that overrides `--cb-title-font-size` should now target `--cb-title-font-size-desktop`.
 

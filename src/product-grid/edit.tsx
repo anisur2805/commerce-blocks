@@ -4,13 +4,15 @@
  * Inspector panels: Query, Layout, Display, Badges, Style, Pagination (PRD §8.8).
  * Preview via ServerSideRender so authors see real products.
  */
-import { useEffect, useRef, useState } from '@wordpress/element';
+import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { InspectorControls, useBlockProps, useSettings } from '@wordpress/block-editor';
 import ServerSideRender from '@wordpress/server-side-render';
 import {
 	BaseControl,
+	Button,
 	ColorPalette,
 	Dashicon,
+	Dropdown,
 	FormTokenField,
 	PanelBody,
 	Placeholder,
@@ -244,6 +246,21 @@ const TEXT_TRANSFORM_OPTIONS = [
 ];
 
 /**
+ * The exact test StyleBuilder::sanitize_typography_value() applies to
+ * `fontFamily`, mirrored so the control cannot offer a value the server will
+ * silently drop.
+ *
+ * A stack has to survive whole — commas, quotes, hyphens and dots are all
+ * legitimate inside `-apple-system, "Segoe UI", Roboto, sans-serif` — while
+ * anything that could close the declaration or open a function is rejected.
+ * PHP measures bytes with strlen(); JS measures UTF-16 units. They can only
+ * disagree on non-ASCII input, which the pattern already rejects, so comparing
+ * `.length` here is not a loophole.
+ */
+const FONT_FAMILY_PATTERN = /^[a-zA-Z0-9 _\-,.'"]+$/;
+const FONT_FAMILY_MAX_LENGTH = 200;
+
+/**
  * Attributes whose change forces a fresh product query on the server.
  *
  * Everything else only re-skins markup the server already has cached warm, so
@@ -355,6 +372,106 @@ const useThemePalette =
 		: () => undefined;
 
 /**
+ * The font families this site actually has registered.
+ *
+ * Sourced from the editor's own settings — theme.json plus anything installed
+ * through the Font Library — rather than a bundled list, because core only
+ * prints `@font-face` rules for families it knows about. A hardcoded list would
+ * render in the editor and then fall back to a system font on the front end,
+ * and would put a third-party request on a site whose owner never asked for one.
+ *
+ * Unlike `typography.fontSizes`, the `typography.fontFamilies` path is not in
+ * core's `__EXPERIMENTAL_PATHS_WITH_OVERRIDE` map, so it arrives in the shape
+ * theme.json stores it in — `{ default, theme, custom }` — not as a flat array.
+ * Normalizing is left to buildFontFamilyOptions() below, which also copes with a
+ * plain array in case a `blockEditor.useSetting.before` filter hands one back.
+ */
+const useSiteFontFamilies =
+	typeof useSettings === 'function'
+		? () => useSettings( 'typography.fontFamilies' )[ 0 ]
+		: () => undefined;
+
+type FontFamilyPreset = { fontFamily?: string; name?: string; slug?: string };
+
+/**
+ * Generic stacks, offered alongside whatever the site has registered.
+ *
+ * Sourcing the list from the site alone is correct but not sufficient: a theme
+ * that declares no `theme.json` font families — Hello Elementor, the theme this
+ * was built against, declares none — leaves the control with a single "Default"
+ * entry, which is a font picker that cannot pick a font.
+ *
+ * These are stacks, not webfonts. Every family named here is either a CSS
+ * generic or ships with the operating systems the site's visitors are already
+ * using, so choosing one loads nothing, requests nothing from a third party, and
+ * renders the same in the editor as on the front end. Anything that would need
+ * an `@font-face` belongs in theme.json or the Font Library, where core will
+ * print the rule for it — and it then shows up in this list on its own.
+ */
+const SYSTEM_FONT_FAMILIES: FontFamilyPreset[] = [
+	{
+		name: __( 'System UI', 'commerce-blocks' ),
+		fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+	},
+	{ name: __( 'Sans-serif', 'commerce-blocks' ), fontFamily: 'sans-serif' },
+	{ name: __( 'Serif', 'commerce-blocks' ), fontFamily: 'serif' },
+	{ name: __( 'Monospace', 'commerce-blocks' ), fontFamily: 'monospace' },
+	{ name: 'Arial', fontFamily: 'Arial, Helvetica, sans-serif' },
+	{ name: 'Helvetica', fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif' },
+	{ name: 'Verdana', fontFamily: 'Verdana, Geneva, sans-serif' },
+	{ name: 'Tahoma', fontFamily: 'Tahoma, Verdana, sans-serif' },
+	{ name: 'Trebuchet MS', fontFamily: '"Trebuchet MS", Tahoma, sans-serif' },
+	{ name: 'Georgia', fontFamily: 'Georgia, "Times New Roman", serif' },
+	{ name: 'Times New Roman', fontFamily: '"Times New Roman", Times, serif' },
+	{ name: 'Palatino', fontFamily: '"Palatino Linotype", Palatino, Georgia, serif' },
+	{ name: 'Courier New', fontFamily: '"Courier New", Courier, monospace' },
+];
+
+/**
+ * Flatten the registered families into select options.
+ *
+ * Origins are read in core's own merge order (default, then theme, then
+ * custom), the CSS stack is what gets stored, and the human name is what gets
+ * shown. Families whose stack would fail the server-side test are dropped here
+ * rather than offered and then silently ignored on render.
+ */
+function buildFontFamilyOptions( raw: unknown ): { value: string; label: string }[] {
+	const source = raw as Record< string, FontFamilyPreset[] > | FontFamilyPreset[] | undefined;
+
+	// The site's own families first: a family the theme went to the trouble of
+	// registering is more likely to be the one the author wants than a generic
+	// stack. Duplicates collapse below, so a theme that registers Georgia takes
+	// the entry and its own name for it.
+	const entries: FontFamilyPreset[] = [
+		...( Array.isArray( source )
+			? source
+			: [ 'default', 'theme', 'custom' ].flatMap( ( origin ) => source?.[ origin ] ?? [] ) ),
+		...SYSTEM_FONT_FAMILIES,
+	];
+
+	const seen = new Set< string >();
+	const options: { value: string; label: string }[] = [];
+
+	entries.forEach( ( entry ) => {
+		const value = String( entry?.fontFamily ?? '' ).trim();
+
+		if ( ! value || seen.has( value ) || ! isAllowedFontFamily( value ) ) {
+			return;
+		}
+
+		seen.add( value );
+		options.push( { value, label: entry?.name || entry?.slug || value } );
+	} );
+
+	return options;
+}
+
+/** Mirror of the server-side `fontFamily` test. See FONT_FAMILY_PATTERN. */
+function isAllowedFontFamily( value: string ): boolean {
+	return value.length <= FONT_FAMILY_MAX_LENGTH && FONT_FAMILY_PATTERN.test( value );
+}
+
+/**
  * Labeled color control bound to a style-attribute key.
  *
  * Without a `colors` list ColorPalette renders only the custom picker, so the
@@ -406,6 +523,7 @@ function StyleDimensionControl( {
 type TypographySettings = {
 	fontSize?: Record< string, string >;
 	lineHeight?: Record< string, string >;
+	fontFamily?: string;
 	fontWeight?: string;
 	letterSpacing?: string;
 	textTransform?: string;
@@ -479,26 +597,83 @@ function unitsPreferring( units: typeof FONT_SIZE_UNITS, unit?: string ) {
 	return match ? [ match, ...units.filter( ( item ) => item !== match ) ] : units;
 }
 
+/** Whether this element carries any typography at all — i.e. whether Reset has work to do. */
+function hasTypography( settings: TypographySettings ): boolean {
+	return Object.keys( pruneEmpty( settings as Record< string, any > ) ).length > 0;
+}
+
 /**
- * Typography controls for one card element.
+ * The font family select for one element.
  *
- * Size and leading are per device behind an Elementor-style icon switcher;
- * weight, tracking and casing are emitted once because they read the same at
- * any width (and the server only stores them once). The switcher is local
- * state, not an attribute — which device you are editing is a property of the
- * session, not of the block.
+ * Split out because the empty case needs prose, not an empty dropdown: a site
+ * with no theme.json families and nothing in the Font Library has nothing to
+ * offer, and saying so is more useful than a select with one entry and no
+ * explanation. "Default" is always present so a chosen family can be cleared
+ * back to inherit.
  */
-function TypographySection( {
-	label,
-	settings,
+function FontFamilyControl( {
+	value,
+	fontFamilies,
 	onChange,
 }: {
-	label: string;
-	settings: TypographySettings;
-	onChange: ( property: string, value: string, device?: string ) => void;
+	value: string;
+	fontFamilies: { value: string; label: string }[];
+	onChange: ( value: string ) => void;
 } ) {
-	const [ device, setDevice ] = useState( 'desktop' );
+	const options = [ { value: '', label: __( 'Default (theme font)', 'commerce-blocks' ) }, ...fontFamilies ];
 
+	/*
+	 * A family that was picked and later removed from the theme or Font Library
+	 * would otherwise leave the select blank, and the next change to any other
+	 * field would quietly overwrite it. Keeping it selectable makes it visible
+	 * and clearable instead.
+	 */
+	if ( value && ! options.some( ( option ) => option.value === value ) ) {
+		options.push( {
+			value,
+			/* translators: %s: CSS font stack that is no longer registered. */
+			label: sprintf( __( '%s (no longer registered)', 'commerce-blocks' ), value ),
+		} );
+	}
+
+	return (
+		<SelectControl
+			label={ __( 'Font family', 'commerce-blocks' ) }
+			value={ value }
+			options={ options }
+			help={ __(
+				'The list holds this site’s registered families plus stacks that need no webfont. To add more, install them through the Font Library — WordPress only loads families it knows about.',
+				'commerce-blocks'
+			) }
+			onChange={ ( next ) => onChange( next ) }
+		/>
+	);
+}
+
+/**
+ * The contents of one element's typography popover.
+ *
+ * Order follows Elementor: family first (one choice for the element, at every
+ * width), then the device switcher sitting directly on top of the two fields it
+ * scopes. Size and leading are the only per-device properties the server
+ * stores, so they are the only things inside the switcher's box — the boxing is
+ * what stops weight and tracking from reading as responsive too.
+ */
+function TypographyFields( {
+	settings,
+	fontFamilies,
+	device,
+	setDevice,
+	onChange,
+	onReset,
+}: {
+	settings: TypographySettings;
+	fontFamilies: { value: string; label: string }[];
+	device: string;
+	setDevice: ( device: string ) => void;
+	onChange: ( property: string, value: string, device?: string ) => void;
+	onReset: () => void;
+} ) {
 	const fontSize = settings.fontSize || {};
 	const lineHeight = settings.lineHeight || {};
 
@@ -520,51 +695,59 @@ function TypographySection( {
 			: undefined;
 
 	return (
-		<PanelBody title={ label } initialOpen={ false } className="cb-editor-subpanel">
-			<div className="cb-editor-device-switcher">
-				<ToggleGroupControl
-					label={ __( 'Device', 'commerce-blocks' ) }
-					value={ device }
-					onChange={ ( value ) => setDevice( String( value || 'desktop' ) ) }
-					help={ __(
-						'Font size and line height below apply to this width and narrower.',
-						'commerce-blocks'
-					) }
-					__nextHasNoMarginBottom
-				>
-					{ TYPOGRAPHY_DEVICES.map( ( entry ) => (
-						<ToggleGroupControlOptionIcon
-							key={ entry.value }
-							value={ entry.value }
-							label={ entry.label }
-							icon={ entry.icon }
-						/>
-					) ) }
-				</ToggleGroupControl>
+		<div className="cb-typography-popover__body">
+			<FontFamilyControl
+				value={ settings.fontFamily || '' }
+				fontFamilies={ fontFamilies }
+				onChange={ ( value ) => onChange( 'fontFamily', value ) }
+			/>
+
+			<div className="cb-typography-popover__responsive">
+				<div className="cb-editor-device-switcher">
+					<ToggleGroupControl
+						label={ __( 'Device', 'commerce-blocks' ) }
+						value={ device }
+						onChange={ ( value ) => setDevice( String( value || 'desktop' ) ) }
+						help={ __(
+							'Font size and line height below apply to this width and narrower.',
+							'commerce-blocks'
+						) }
+						__nextHasNoMarginBottom
+					>
+						{ TYPOGRAPHY_DEVICES.map( ( entry ) => (
+							<ToggleGroupControlOptionIcon
+								key={ entry.value }
+								value={ entry.value }
+								label={ entry.label }
+								icon={ entry.icon }
+							/>
+						) ) }
+					</ToggleGroupControl>
+				</div>
+
+				<UnitControl
+					label={ __( 'Font size', 'commerce-blocks' ) }
+					value={ fontSizeValue }
+					units={ fontSizeValue ? FONT_SIZE_UNITS : unitsPreferring( FONT_SIZE_UNITS, inheritedSizeParts.unit ) }
+					min={ 0 }
+					placeholder={ inheritedSizeParts.quantity }
+					help={ inheritNote( inheritedSize ) }
+					onChange={ ( value ) => onChange( 'fontSize', value ?? '', device ) }
+				/>
+
+				<NumberControl
+					label={ __( 'Line height', 'commerce-blocks' ) }
+					value={ lineHeightValue }
+					min={ 0 }
+					step={ 0.1 }
+					placeholder={ inheritedLeading?.value }
+					help={
+						inheritNote( inheritedLeading ) ||
+						__( 'Unitless, e.g. 1.4. Leave empty to inherit.', 'commerce-blocks' )
+					}
+					onChange={ ( value ) => onChange( 'lineHeight', value ?? '', device ) }
+				/>
 			</div>
-
-			<UnitControl
-				label={ __( 'Font size', 'commerce-blocks' ) }
-				value={ fontSizeValue }
-				units={ fontSizeValue ? FONT_SIZE_UNITS : unitsPreferring( FONT_SIZE_UNITS, inheritedSizeParts.unit ) }
-				min={ 0 }
-				placeholder={ inheritedSizeParts.quantity }
-				help={ inheritNote( inheritedSize ) }
-				onChange={ ( value ) => onChange( 'fontSize', value ?? '', device ) }
-			/>
-
-			<NumberControl
-				label={ __( 'Line height', 'commerce-blocks' ) }
-				value={ lineHeightValue }
-				min={ 0 }
-				step={ 0.1 }
-				placeholder={ inheritedLeading?.value }
-				help={
-					inheritNote( inheritedLeading ) ||
-					__( 'Unitless, e.g. 1.4. Leave empty to inherit.', 'commerce-blocks' )
-				}
-				onChange={ ( value ) => onChange( 'lineHeight', value ?? '', device ) }
-			/>
 
 			<SelectControl
 				label={ __( 'Font weight', 'commerce-blocks' ) }
@@ -587,7 +770,94 @@ function TypographySection( {
 				options={ TEXT_TRANSFORM_OPTIONS }
 				onChange={ ( value ) => onChange( 'textTransform', value ) }
 			/>
-		</PanelBody>
+
+			{ /*
+			  * Reset stays inside the popover, and clears the element outright.
+			  * Behind a popover the fields are not all on screen at once, so
+			  * "start this element over" cannot reasonably cost six visits to
+			  * six controls. It does not close the popover: the point is to see
+			  * the fields go back to their inherited placeholders.
+			  */ }
+			<div className="cb-typography-popover__footer">
+				<Button variant="tertiary" disabled={ ! hasTypography( settings ) } onClick={ onReset }>
+					{ __( 'Reset', 'commerce-blocks' ) }
+				</Button>
+			</div>
+		</div>
+	);
+}
+
+/**
+ * One element's row in the Typography panel: a label and an edit toggle.
+ *
+ * Four elements' worth of stacked sections made the panel taller than the
+ * sidebar, so each element collapses to a row and puts its controls in a
+ * popover — the shape authors already know from Elementor. Dropdown is doing
+ * the fiddly half: Escape and click-outside dismiss it, and focus returns to
+ * this toggle when it closes.
+ *
+ * The device being edited is session state, not block state, and it lives here
+ * rather than in the popover so that closing and reopening does not snap the
+ * author back to Desktop mid-edit.
+ */
+function TypographyRow( {
+	label,
+	settings,
+	fontFamilies,
+	onChange,
+	onReset,
+}: {
+	label: string;
+	settings: TypographySettings;
+	fontFamilies: { value: string; label: string }[];
+	onChange: ( property: string, value: string, device?: string ) => void;
+	onReset: () => void;
+} ) {
+	const [ device, setDevice ] = useState( 'desktop' );
+	const isCustomised = hasTypography( settings );
+
+	return (
+		<Dropdown
+			className="cb-typography-row"
+			contentClassName="cb-typography-popover"
+			popoverProps={ { placement: 'left-start', offset: 12 } }
+			renderToggle={ ( { isOpen, onToggle } ) => (
+				<>
+					<span className="cb-typography-row__label">
+						{ label }
+						{ /* The dot answers "which of these four did I touch?" at a
+						     glance; screen readers get the same fact from the
+						     toggle's label rather than from a decorative span. */ }
+						{ isCustomised && <span className="cb-typography-row__dot" aria-hidden="true" /> }
+					</span>
+					<Button
+						className="cb-typography-row__toggle"
+						icon={ <Dashicon icon="edit" /> }
+						isPressed={ isOpen }
+						aria-expanded={ isOpen }
+						label={
+							isCustomised
+								? /* translators: %s: card element name, e.g. Title. */
+								  sprintf( __( 'Edit %s typography (customised)', 'commerce-blocks' ), label )
+								: /* translators: %s: card element name, e.g. Title. */
+								  sprintf( __( 'Edit %s typography', 'commerce-blocks' ), label )
+						}
+						showTooltip
+						onClick={ onToggle }
+					/>
+				</>
+			) }
+			renderContent={ () => (
+				<TypographyFields
+					settings={ settings }
+					fontFamilies={ fontFamilies }
+					device={ device }
+					setDevice={ setDevice }
+					onChange={ onChange }
+					onReset={ onReset }
+				/>
+			) }
+		/>
 	);
 }
 
@@ -668,6 +938,14 @@ export default function Edit( { attributes, setAttributes } ) {
 
 	const themePalette = useThemePalette();
 
+	// Resolved once for all four popovers rather than per popover: the shape
+	// arrives origin-keyed and flattening it on every open would be wasted work.
+	const siteFontFamilies = useSiteFontFamilies();
+	const fontFamilyOptions = useMemo(
+		() => buildFontFamilyOptions( siteFontFamilies ),
+		[ siteFontFamilies ]
+	);
+
 	/**
 	 * Feed the SSR preview on two tiers.
 	 *
@@ -732,6 +1010,13 @@ export default function Edit( { attributes, setAttributes } ) {
 		setAttributes( {
 			typography: pruneEmpty( { ...typographySettings, [ element ]: nextElement } ),
 		} );
+	};
+
+	/** Drop one element's typography entirely — what the popover's Reset does. */
+	const resetTypography = ( element: string ) => {
+		const next = { ...typographySettings };
+		delete next[ element ];
+		setAttributes( { typography: pruneEmpty( next ) } );
 	};
 
 	return (
@@ -1126,26 +1411,28 @@ export default function Edit( { attributes, setAttributes } ) {
 				</PanelBody>
 
 				{ /*
-				  * Typography is its own panel rather than six more sub-sections
+				  * Typography is its own panel rather than four more sub-sections
 				  * inside Style: it is the one group an author opens with a
 				  * specific element in mind ("the title is too big"), and burying
 				  * it under Style would put it two disclosure levels deep.
-				  * Reuses the Style panel's class so the nested sections get the
-				  * same sub-section treatment from editor.scss.
+				  * Opened, it is now four rows tall — the controls live in a
+				  * popover per row, not stacked in the sidebar.
 				  */ }
 				<PanelBody
 					title={ __( 'Typography', 'commerce-blocks' ) }
 					initialOpen={ false }
-					className="cb-editor-style-panel cb-editor-typography-panel"
+					className="cb-editor-typography-panel"
 				>
 					{ TYPOGRAPHY_ELEMENTS.map( ( element ) => (
-						<TypographySection
+						<TypographyRow
 							key={ element.key }
 							label={ element.label }
 							settings={ typographySettings[ element.key ] || {} }
+							fontFamilies={ fontFamilyOptions }
 							onChange={ ( property, value, device ) =>
 								setTypography( element.key, property, value, device )
 							}
+							onReset={ () => resetTypography( element.key ) }
 						/>
 					) ) }
 				</PanelBody>

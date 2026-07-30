@@ -67,6 +67,10 @@
 	--cb-title-font-size: var(--cb-title-font-size-desktop);
 	--cb-title-line-height-desktop: 1.35;
 	--cb-title-line-height: var(--cb-title-line-height-desktop);
+	// `inherit` and not a stack: with nothing chosen the card has no
+	// opinion about the typeface, so the theme's own font keeps showing
+	// through exactly as it did before this control existed.
+	--cb-title-font-family: inherit;
 	--cb-title-font-weight: 600;
 	--cb-title-letter-spacing: -0.011em;
 	--cb-title-text-transform: none;
@@ -77,6 +81,10 @@
 	--cb-price-font-size: var(--cb-price-font-size-desktop);
 	--cb-price-line-height-desktop: 1.5;
 	--cb-price-line-height: var(--cb-price-line-height-desktop);
+	// `inherit` and not a stack: with nothing chosen the card has no
+	// opinion about the typeface, so the theme's own font keeps showing
+	// through exactly as it did before this control existed.
+	--cb-price-font-family: inherit;
 	--cb-price-font-weight: 500;
 	--cb-price-letter-spacing: normal;
 	--cb-price-text-transform: none;
@@ -87,6 +95,10 @@
 	--cb-description-font-size: var(--cb-description-font-size-desktop);
 	--cb-description-line-height-desktop: 1.55;
 	--cb-description-line-height: var(--cb-description-line-height-desktop);
+	// `inherit` and not a stack: with nothing chosen the card has no
+	// opinion about the typeface, so the theme's own font keeps showing
+	// through exactly as it did before this control existed.
+	--cb-description-font-family: inherit;
 	--cb-description-font-weight: 400;
 	--cb-description-letter-spacing: normal;
 	--cb-description-text-transform: none;
@@ -97,6 +109,10 @@
 	--cb-button-font-size: var(--cb-button-font-size-desktop);
 	--cb-button-line-height-desktop: 1.2;
 	--cb-button-line-height: var(--cb-button-line-height-desktop);
+	// `inherit` and not a stack: with nothing chosen the card has no
+	// opinion about the typeface, so the theme's own font keeps showing
+	// through exactly as it did before this control existed.
+	--cb-button-font-family: inherit;
 	--cb-button-font-weight: 600;
 	--cb-button-letter-spacing: normal;
 	--cb-button-text-transform: none;
@@ -606,6 +622,7 @@
 
 .cb-card__title {
 	margin: 0 0 var(--cb-space-2xs);
+	font-family: var(--cb-title-font-family);
 	font-size: var(--cb-title-font-size);
 	font-weight: var(--cb-title-font-weight);
 	line-height: var(--cb-title-line-height);
@@ -618,6 +635,7 @@
 		// the heading — so a theme rule one element deeper would quietly beat
 		// the author's title settings. Restating the inherited values keeps the
 		// controls authoritative without raising specificity anywhere else.
+		font-family: inherit;
 		font-size: inherit;
 		font-weight: inherit;
 		line-height: inherit;
@@ -658,6 +676,7 @@
 // a sale to signal.
 .cb-card__price {
 	margin: 0;
+	font-family: var(--cb-price-font-family);
 	font-size: var(--cb-price-font-size);
 	font-weight: var(--cb-price-font-weight);
 	line-height: var(--cb-price-line-height);
@@ -690,6 +709,7 @@
 
 .cb-card__description {
 	margin: var(--cb-space-xs) 0 0;
+	font-family: var(--cb-description-font-family);
 	font-size: var(--cb-description-font-size);
 	font-weight: var(--cb-description-font-weight);
 	line-height: var(--cb-description-line-height);
@@ -737,7 +757,7 @@
 	color: var(--cb-button-color);
 	border: none;
 	border-radius: var(--cb-button-radius);
-	font-family: inherit;
+	font-family: var(--cb-button-font-family);
 	font-size: var(--cb-button-font-size);
 	font-weight: var(--cb-button-font-weight);
 	line-height: var(--cb-button-line-height);

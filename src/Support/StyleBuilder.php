@@ -77,6 +77,7 @@ class StyleBuilder {
 	 * @var array<string, string>
 	 */
 	private const TYPOGRAPHY_STATIC = array(
+		'fontFamily'    => 'font-family',
 		'fontWeight'    => 'font-weight',
 		'letterSpacing' => 'letter-spacing',
 		'textTransform' => 'text-transform',
@@ -227,6 +228,19 @@ class StyleBuilder {
 				// Unitless is the useful default for leading — it scales with the
 				// font size rather than fighting it — so the unit is optional here.
 				return preg_match( '/^\d+(\.\d+)?(px|rem|em|%)?$/', $value ) ? $value : '';
+
+			case 'fontFamily':
+				// A font stack, not a single name: theme.json ships values like
+				// `-apple-system, "Segoe UI", Roboto, sans-serif`, so commas,
+				// quotes, hyphens and dots all have to survive. Everything that
+				// could end the declaration or open a function is rejected
+				// outright — `;`, braces, parentheses, angle brackets, backslash —
+				// which also rules out `url(` and anything after it.
+				if ( strlen( $value ) > 200 ) {
+					return '';
+				}
+
+				return preg_match( '/^[a-zA-Z0-9 _\-,.\'"]+$/', $value ) ? $value : '';
 
 			case 'fontWeight':
 				return in_array( $value, array( '100', '200', '300', '400', '500', '600', '700', '800', '900', 'normal', 'bold' ), true ) ? $value : '';

@@ -1,9 +1,11 @@
 // Editor-only styles for the Product Grid block.
-// Two jobs:
+// Three jobs:
 //  1. Make the Style panel's nested sub-sections (Card / Image / Title /
 //     Price & rating / Add-to-cart button / Badge — see edit.tsx) read as
 //     sub-sections rather than as six more top-level panels.
-//  2. Give the ServerSideRender preview a visible "catching up" state, so a
+//  2. Lay out the Typography panel's four element rows and size the popover
+//     each of them opens.
+//  3. Give the ServerSideRender preview a visible "catching up" state, so a
 //     change that is in flight never looks like a change that did nothing.
 
 .cb-editor-color-control {
@@ -74,6 +76,83 @@
 // its own, so the gap below it stays tighter than the gap between controls.
 .cb-editor-device-switcher {
 	margin-bottom: 12px;
+}
+
+// Typography panel: one row per card element, label plus an edit toggle.
+//
+// The flex lives on the Dropdown's own root element (which takes `className`)
+// rather than on an extra wrapper inside `renderToggle`, so the row is one box
+// and the popover still anchors to it.
+.cb-editor-typography-panel {
+
+	.cb-typography-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		min-height: 36px;
+	}
+
+	.cb-typography-row + .cb-typography-row {
+		border-top: 1px solid #f0f0f0;
+	}
+
+	.cb-typography-row__label {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	// "This element has typography set", readable without opening anything.
+	// Falls back to a fixed blue for admin colour schemes that do not define
+	// the custom property.
+	.cb-typography-row__dot {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: var(--wp-admin-theme-color, #3858e9);
+	}
+}
+
+// The popover itself. Elementor's is ~280px; narrower than that and the
+// device switcher's three icons start crowding the field labels.
+//
+// Qualified with `.components-popover` (which the same element already carries)
+// only to outrank core's `.components-dropdown__content .components-popover__content`
+// padding rule, which is otherwise the same specificity and would win or lose
+// on stylesheet order alone. Core's `width: min-content` is weaker either way.
+.components-popover.cb-typography-popover {
+
+	.components-popover__content {
+		box-sizing: border-box;
+		width: 280px;
+		padding: 12px;
+	}
+}
+
+// Only font size and line height are stored per device. Boxing them with the
+// switcher is what keeps weight, tracking and casing — which sit outside the
+// box — from reading as responsive as well.
+//
+// No `:last-child { margin-bottom: 0 }` here: in this version of
+// @wordpress/components the control's bottom margin sits on
+// `.components-base-control__field`, not on `.components-base-control`, so that
+// selector would be dead. The box's own padding is doing the work instead.
+.cb-typography-popover__responsive {
+	margin: 0 0 16px;
+	padding: 12px 12px 4px;
+	border: 1px solid #e0e0e0;
+	border-radius: 2px;
+	background: #f8f8f8;
+}
+
+// Small top margin because the control above it already contributes its own.
+.cb-typography-popover__footer {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 4px;
+	padding-top: 12px;
+	border-top: 1px solid #e0e0e0;
 }
 
 // ServerSideRender preview states.
