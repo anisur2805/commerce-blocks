@@ -4,7 +4,7 @@ Tags: woocommerce, product-grid, gutenberg-blocks, storefront, ecommerce
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.4.1
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,6 +62,12 @@ Yes. The plugin uses CSS custom properties for all themeable values, and templat
 
 == Changelog ==
 
+= 1.5.0 =
+* Added three more card presets — Bordered, Spotlight and Split — for six in total. Bordered is a flat outlined card with a full-bleed image; Spotlight keeps the card quiet and reveals the action buttons over the image on hover or keyboard focus; Split puts the image beside the text in a compact horizontal card.
+* Added typography controls for the title, price, description and add-to-cart button: font size, line height, weight, letter spacing and text transform.
+* Font size and line height can be set separately for desktop, tablet and mobile. The size that applies is chosen from the width the grid actually has, so a grid inside a narrow theme content area gets the smaller size even on a wide screen.
+* Theme CSS that overrides `--cb-title-font-size` should now target `--cb-title-font-size-desktop`.
+
 = 1.4.1 =
 * Fixed a wishlist grid showing "No products found" after switching between grid and list, filtering or changing page, and the wishlist REST endpoint reporting an empty list for signed-in shoppers. Our requests were not sending the REST nonce, so WordPress treated them as coming from a logged-out visitor.
 * Fixed the grid squeezing four columns into a block theme's narrow content area, which produced tiny cards and an "Add to …" button. Columns now respond to the space the block actually has, not to the window size.
@@ -106,6 +112,9 @@ Yes. The plugin uses CSS custom properties for all themeable values, and templat
 * Initial release: Product Grid/List block with query builder, live AJAX filtering, numbered/load-more/infinite-scroll pagination, AJAX add-to-cart, badges, curated style controls, starter patterns, and theme-overridable templates.
 
 == Upgrade Notice ==
+
+= 1.5.0 =
+Adds three card presets and per-element typography with desktop/tablet/mobile sizes. Theme CSS overriding `--cb-title-font-size` should switch to `--cb-title-font-size-desktop`.
 
 = 1.4.1 =
 Fixes wishlist grids appearing empty after any filter or view change, and the grid rendering four cramped columns in block themes.

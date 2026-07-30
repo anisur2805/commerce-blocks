@@ -10,6 +10,7 @@ import ServerSideRender from '@wordpress/server-side-render';
 import {
 	BaseControl,
 	ColorPalette,
+	Dashicon,
 	FormTokenField,
 	PanelBody,
 	Placeholder,
@@ -18,11 +19,14 @@ import {
 	Spinner,
 	TextControl,
 	ToggleControl,
+	__experimentalNumberControl as NumberControl,
+	__experimentalToggleGroupControl as ToggleGroupControl,
+	__experimentalToggleGroupControlOptionIcon as ToggleGroupControlOptionIcon,
 	__experimentalUnitControl as UnitControl,
 } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
 import apiFetch from '@wordpress/api-fetch';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 const QUERY_TYPES = [
 	{ value: 'recent', label: __( 'Recent', 'commerce-blocks' ) },
@@ -58,9 +62,29 @@ const LAYOUT_OPTIONS = [
 
 const PRESET_OPTIONS = [
 	{ value: 'classic', label: __( 'Classic', 'commerce-blocks' ) },
-	{ value: 'overlay', label: __( 'Overlay', 'commerce-blocks' ) },
+	{ value: 'bordered', label: __( 'Bordered', 'commerce-blocks' ) },
 	{ value: 'minimal', label: __( 'Minimal', 'commerce-blocks' ) },
+	{ value: 'overlay', label: __( 'Overlay', 'commerce-blocks' ) },
+	{ value: 'spotlight', label: __( 'Spotlight', 'commerce-blocks' ) },
+	{ value: 'split', label: __( 'Split', 'commerce-blocks' ) },
 ];
+
+/**
+ * One line per preset, shown under the select for whichever is chosen.
+ *
+ * A select can only carry one `help` string, and six bare nouns ("Spotlight"?)
+ * are not something an author can choose between without inserting each one and
+ * looking. Describing the selected value at least turns the choice into a
+ * confirm-or-move-on, instead of a guess with a page reload attached.
+ */
+const PRESET_HELP: Record< string, string > = {
+	classic: __( 'Standard card; an accent underline resolves on hover.', 'commerce-blocks' ),
+	bordered: __( 'Flat outlined card, no shadow, full-bleed image.', 'commerce-blocks' ),
+	minimal: __( 'No card chrome; quiet, type-led, add-to-cart reads as a link.', 'commerce-blocks' ),
+	overlay: __( 'Image-first tile with the content over a scrim.', 'commerce-blocks' ),
+	spotlight: __( 'Quiet card; actions reveal over the image on hover or focus.', 'commerce-blocks' ),
+	split: __( 'Image beside the content, in a compact horizontal card.', 'commerce-blocks' ),
+};
 
 const IMAGE_SIZE_OPTIONS = [
 	{ value: 'woocommerce_thumbnail', label: __( 'Shop thumbnail', 'commerce-blocks' ) },
@@ -132,6 +156,91 @@ const CSS_UNITS = [
 	{ value: 'rem', label: 'rem', default: 0 },
 	{ value: 'em', label: 'em', default: 0 },
 	{ value: '%', label: '%', default: 0 },
+];
+
+/**
+ * Units StyleBuilder::sanitize_typography_value() accepts for `fontSize`.
+ *
+ * `vw` is allowed here and nowhere else in the file, so this list cannot be
+ * shared with CSS_UNITS above. Going through UnitControl with a units list is
+ * also the reason a bare `16` cannot reach the server: UnitControl always
+ * re-joins the parsed quantity with a unit from this list.
+ */
+const FONT_SIZE_UNITS = [
+	{ value: 'px', label: 'px', default: 16, step: 1 },
+	{ value: 'rem', label: 'rem', default: 1, step: 0.05 },
+	{ value: 'em', label: 'em', default: 1, step: 0.05 },
+	{ value: '%', label: '%', default: 100, step: 1 },
+	{ value: 'vw', label: 'vw', default: 2, step: 0.1 },
+];
+
+/** Units accepted for `letterSpacing`. No `%` — the sanitizer rejects it. */
+const LETTER_SPACING_UNITS = [
+	{ value: 'px', label: 'px', default: 0, step: 0.1 },
+	{ value: 'em', label: 'em', default: 0, step: 0.01 },
+	{ value: 'rem', label: 'rem', default: 0, step: 0.01 },
+];
+
+/**
+ * Card elements that carry their own typography.
+ *
+ * Mirrors StyleBuilder::TYPOGRAPHY_ELEMENTS — a key that is not in that list is
+ * dropped server-side, so this list is not free to grow on its own.
+ */
+const TYPOGRAPHY_ELEMENTS = [
+	{ key: 'title', label: __( 'Title', 'commerce-blocks' ) },
+	{ key: 'price', label: __( 'Price', 'commerce-blocks' ) },
+	{ key: 'description', label: __( 'Description', 'commerce-blocks' ) },
+	{ key: 'button', label: __( 'Button', 'commerce-blocks' ) },
+];
+
+/**
+ * Device switcher entries, in the same cascade order the server uses: a device
+ * with no value of its own falls back to the one before it.
+ */
+const TYPOGRAPHY_DEVICES = [
+	{ value: 'desktop', label: __( 'Desktop', 'commerce-blocks' ), icon: <Dashicon icon="desktop" /> },
+	{ value: 'tablet', label: __( 'Tablet', 'commerce-blocks' ), icon: <Dashicon icon="tablet" /> },
+	{ value: 'mobile', label: __( 'Mobile', 'commerce-blocks' ), icon: <Dashicon icon="smartphone" /> },
+];
+
+/** Which devices a given device inherits from, nearest first. */
+const DEVICE_INHERITS_FROM: Record< string, string[] > = {
+	desktop: [],
+	tablet: [ 'desktop' ],
+	mobile: [ 'tablet', 'desktop' ],
+};
+
+const DEVICE_LABELS: Record< string, string > = {
+	desktop: __( 'Desktop', 'commerce-blocks' ),
+	tablet: __( 'Tablet', 'commerce-blocks' ),
+	mobile: __( 'Mobile', 'commerce-blocks' ),
+};
+
+/**
+ * Exactly the weights StyleBuilder accepts, plus an empty "inherit" entry.
+ */
+const FONT_WEIGHT_OPTIONS = [
+	{ value: '', label: __( 'Default', 'commerce-blocks' ) },
+	{ value: '100', label: __( '100 — Thin', 'commerce-blocks' ) },
+	{ value: '200', label: __( '200 — Extra light', 'commerce-blocks' ) },
+	{ value: '300', label: __( '300 — Light', 'commerce-blocks' ) },
+	{ value: '400', label: __( '400 — Regular', 'commerce-blocks' ) },
+	{ value: '500', label: __( '500 — Medium', 'commerce-blocks' ) },
+	{ value: '600', label: __( '600 — Semi bold', 'commerce-blocks' ) },
+	{ value: '700', label: __( '700 — Bold', 'commerce-blocks' ) },
+	{ value: '800', label: __( '800 — Extra bold', 'commerce-blocks' ) },
+	{ value: '900', label: __( '900 — Black', 'commerce-blocks' ) },
+	{ value: 'normal', label: __( 'Normal (keyword)', 'commerce-blocks' ) },
+	{ value: 'bold', label: __( 'Bold (keyword)', 'commerce-blocks' ) },
+];
+
+const TEXT_TRANSFORM_OPTIONS = [
+	{ value: '', label: __( 'Default', 'commerce-blocks' ) },
+	{ value: 'none', label: __( 'None', 'commerce-blocks' ) },
+	{ value: 'uppercase', label: __( 'Uppercase', 'commerce-blocks' ) },
+	{ value: 'lowercase', label: __( 'Lowercase', 'commerce-blocks' ) },
+	{ value: 'capitalize', label: __( 'Capitalize', 'commerce-blocks' ) },
 ];
 
 /**
@@ -294,6 +403,194 @@ function StyleDimensionControl( {
 	);
 }
 
+type TypographySettings = {
+	fontSize?: Record< string, string >;
+	lineHeight?: Record< string, string >;
+	fontWeight?: string;
+	letterSpacing?: string;
+	textTransform?: string;
+};
+
+/**
+ * Drop empty strings and the now-empty objects around them.
+ *
+ * Without this, clearing a field leaves `{ title: { fontSize: {} } }` behind:
+ * invisible in the UI, but serialized into the post content forever and enough
+ * to make `empty( $settings )` on the PHP side stop short-circuiting.
+ */
+function pruneEmpty( value: Record< string, any > ): Record< string, any > {
+	const result: Record< string, any > = {};
+
+	Object.keys( value ).forEach( ( key ) => {
+		const entry = value[ key ];
+
+		if ( entry && 'object' === typeof entry && ! Array.isArray( entry ) ) {
+			const nested = pruneEmpty( entry );
+			if ( Object.keys( nested ).length > 0 ) {
+				result[ key ] = nested;
+			}
+			return;
+		}
+
+		if ( '' !== entry && undefined !== entry && null !== entry ) {
+			result[ key ] = entry;
+		}
+	} );
+
+	return result;
+}
+
+/**
+ * The value a device would show if it has none of its own, and where it comes
+ * from — used to fill placeholders instead of showing an empty box.
+ */
+function inheritedValue(
+	perDevice: Record< string, string > = {},
+	device: string
+): { value: string; from: string } | undefined {
+	const sources = DEVICE_INHERITS_FROM[ device ] || [];
+	const from = sources.find( ( source ) => !! perDevice[ source ] );
+	return from ? { value: perDevice[ from ], from } : undefined;
+}
+
+/** Split "1.25rem" into its parts so a placeholder can address each field. */
+function splitDimension( raw?: string ): { quantity?: string; unit?: string } {
+	if ( ! raw ) {
+		return {};
+	}
+	const quantity = parseFloat( raw );
+	const unit = raw.match( /(px|rem|em|%|vw)$/ );
+	return {
+		quantity: Number.isFinite( quantity ) ? String( quantity ) : undefined,
+		unit: unit ? unit[ 1 ] : undefined,
+	};
+}
+
+/**
+ * Put the inherited unit first so an empty override field shows the unit it is
+ * about to override, rather than defaulting the select to `px` next to a
+ * placeholder that reads `1.25`.
+ */
+function unitsPreferring( units: typeof FONT_SIZE_UNITS, unit?: string ) {
+	if ( ! unit ) {
+		return units;
+	}
+	const match = units.find( ( item ) => item.value === unit );
+	return match ? [ match, ...units.filter( ( item ) => item !== match ) ] : units;
+}
+
+/**
+ * Typography controls for one card element.
+ *
+ * Size and leading are per device behind an Elementor-style icon switcher;
+ * weight, tracking and casing are emitted once because they read the same at
+ * any width (and the server only stores them once). The switcher is local
+ * state, not an attribute — which device you are editing is a property of the
+ * session, not of the block.
+ */
+function TypographySection( {
+	label,
+	settings,
+	onChange,
+}: {
+	label: string;
+	settings: TypographySettings;
+	onChange: ( property: string, value: string, device?: string ) => void;
+} ) {
+	const [ device, setDevice ] = useState( 'desktop' );
+
+	const fontSize = settings.fontSize || {};
+	const lineHeight = settings.lineHeight || {};
+
+	const fontSizeValue = fontSize[ device ] || '';
+	const lineHeightValue = lineHeight[ device ] || '';
+
+	const inheritedSize = inheritedValue( fontSize, device );
+	const inheritedLeading = inheritedValue( lineHeight, device );
+	const inheritedSizeParts = splitDimension( inheritedSize?.value );
+
+	const inheritNote = ( inherited?: { value: string; from: string } ) =>
+		inherited
+			? sprintf(
+					/* translators: 1: CSS value, e.g. 1.25rem. 2: device name, e.g. Desktop. */
+					__( 'Empty inherits %1$s from %2$s.', 'commerce-blocks' ),
+					inherited.value,
+					DEVICE_LABELS[ inherited.from ]
+			  )
+			: undefined;
+
+	return (
+		<PanelBody title={ label } initialOpen={ false } className="cb-editor-subpanel">
+			<div className="cb-editor-device-switcher">
+				<ToggleGroupControl
+					label={ __( 'Device', 'commerce-blocks' ) }
+					value={ device }
+					onChange={ ( value ) => setDevice( String( value || 'desktop' ) ) }
+					help={ __(
+						'Font size and line height below apply to this width and narrower.',
+						'commerce-blocks'
+					) }
+					__nextHasNoMarginBottom
+				>
+					{ TYPOGRAPHY_DEVICES.map( ( entry ) => (
+						<ToggleGroupControlOptionIcon
+							key={ entry.value }
+							value={ entry.value }
+							label={ entry.label }
+							icon={ entry.icon }
+						/>
+					) ) }
+				</ToggleGroupControl>
+			</div>
+
+			<UnitControl
+				label={ __( 'Font size', 'commerce-blocks' ) }
+				value={ fontSizeValue }
+				units={ fontSizeValue ? FONT_SIZE_UNITS : unitsPreferring( FONT_SIZE_UNITS, inheritedSizeParts.unit ) }
+				min={ 0 }
+				placeholder={ inheritedSizeParts.quantity }
+				help={ inheritNote( inheritedSize ) }
+				onChange={ ( value ) => onChange( 'fontSize', value ?? '', device ) }
+			/>
+
+			<NumberControl
+				label={ __( 'Line height', 'commerce-blocks' ) }
+				value={ lineHeightValue }
+				min={ 0 }
+				step={ 0.1 }
+				placeholder={ inheritedLeading?.value }
+				help={
+					inheritNote( inheritedLeading ) ||
+					__( 'Unitless, e.g. 1.4. Leave empty to inherit.', 'commerce-blocks' )
+				}
+				onChange={ ( value ) => onChange( 'lineHeight', value ?? '', device ) }
+			/>
+
+			<SelectControl
+				label={ __( 'Font weight', 'commerce-blocks' ) }
+				value={ settings.fontWeight || '' }
+				options={ FONT_WEIGHT_OPTIONS }
+				onChange={ ( value ) => onChange( 'fontWeight', value ) }
+			/>
+
+			<UnitControl
+				label={ __( 'Letter spacing', 'commerce-blocks' ) }
+				value={ settings.letterSpacing || '' }
+				units={ LETTER_SPACING_UNITS }
+				help={ __( 'Negative values tighten the tracking.', 'commerce-blocks' ) }
+				onChange={ ( value ) => onChange( 'letterSpacing', value ?? '' ) }
+			/>
+
+			<SelectControl
+				label={ __( 'Text transform', 'commerce-blocks' ) }
+				value={ settings.textTransform || '' }
+				options={ TEXT_TRANSFORM_OPTIONS }
+				onChange={ ( value ) => onChange( 'textTransform', value ) }
+			/>
+		</PanelBody>
+	);
+}
+
 /**
  * Preview state while a render is in flight.
  *
@@ -362,8 +659,12 @@ export default function Edit( { attributes, setAttributes } ) {
 		hover,
 		pagination,
 		style,
+		typography,
 		enableUrlState,
 	} = attributes;
+
+	// Blocks inserted before the attribute existed deserialize without it.
+	const typographySettings: Record< string, TypographySettings > = typography || {};
 
 	const themePalette = useThemePalette();
 
@@ -409,6 +710,29 @@ export default function Edit( { attributes, setAttributes } ) {
 	const setPagination = ( key, value ) => setAttributes( { pagination: { ...pagination, [ key ]: value } } );
 	const setColumns = ( key, value ) => setAttributes( { columns: { ...columns, [ key ]: value } } );
 	const setStyle = ( key, value ) => setAttributes( { style: { ...style, [ key ]: value } } );
+
+	/**
+	 * Write one typography value, then prune.
+	 *
+	 * Same shape as the other nested setters above, with one extra level for the
+	 * per-device properties. Writing '' is how a field is cleared: pruneEmpty
+	 * removes the key (and its parents, if they are now empty) so the block
+	 * markup never carries a value the author cannot see in the panel.
+	 */
+	const setTypography = ( element: string, property: string, value: string, device?: string ) => {
+		const current: Record< string, any > = typographySettings[ element ] || {};
+		const nextElement: Record< string, any > = { ...current };
+
+		if ( device ) {
+			nextElement[ property ] = { ...( current[ property ] || {} ), [ device ]: value };
+		} else {
+			nextElement[ property ] = value;
+		}
+
+		setAttributes( {
+			typography: pruneEmpty( { ...typographySettings, [ element ]: nextElement } ),
+		} );
+	};
 
 	return (
 		<div { ...useBlockProps() }>
@@ -538,6 +862,7 @@ export default function Edit( { attributes, setAttributes } ) {
 						label={ __( 'Preset', 'commerce-blocks' ) }
 						value={ preset }
 						options={ PRESET_OPTIONS }
+						help={ PRESET_HELP[ preset ] }
 						onChange={ ( value ) => setAttributes( { preset: value } ) }
 					/>
 				</PanelBody>
@@ -798,6 +1123,31 @@ export default function Edit( { attributes, setAttributes } ) {
 							onChange={ ( v ) => setStyle( 'badgeColor', v ) }
 						/>
 					</PanelBody>
+				</PanelBody>
+
+				{ /*
+				  * Typography is its own panel rather than six more sub-sections
+				  * inside Style: it is the one group an author opens with a
+				  * specific element in mind ("the title is too big"), and burying
+				  * it under Style would put it two disclosure levels deep.
+				  * Reuses the Style panel's class so the nested sections get the
+				  * same sub-section treatment from editor.scss.
+				  */ }
+				<PanelBody
+					title={ __( 'Typography', 'commerce-blocks' ) }
+					initialOpen={ false }
+					className="cb-editor-style-panel cb-editor-typography-panel"
+				>
+					{ TYPOGRAPHY_ELEMENTS.map( ( element ) => (
+						<TypographySection
+							key={ element.key }
+							label={ element.label }
+							settings={ typographySettings[ element.key ] || {} }
+							onChange={ ( property, value, device ) =>
+								setTypography( element.key, property, value, device )
+							}
+						/>
+					) ) }
 				</PanelBody>
 
 				<PanelBody title={ __( 'Pagination', 'commerce-blocks' ) } initialOpen={ false }>

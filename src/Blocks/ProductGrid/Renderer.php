@@ -70,6 +70,20 @@ class Renderer {
 	);
 
 	/**
+	 * Card presets. Must stay in step with the `preset` enum in block.json and
+	 * the `.cb-preset-*` rules in style.scss — an unlisted value falls back to
+	 * classic rather than emitting a class no stylesheet answers.
+	 */
+	public const PRESETS = array(
+		'classic',
+		'overlay',
+		'minimal',
+		'bordered',
+		'spotlight',
+		'split',
+	);
+
+	/**
 	 * Block render_callback.
 	 *
 	 * @param array  $attributes Block attributes.
@@ -433,6 +447,7 @@ class Renderer {
 				'hover'              => self::HOVER_DEFAULTS,
 				'pagination'         => self::PAGINATION_DEFAULTS,
 				'style'              => array(),
+				'typography'         => array(),
 				'enableUrlState'     => true,
 			)
 		);
@@ -443,6 +458,9 @@ class Renderer {
 		$attributes['pagination'] = wp_parse_args( is_array( $attributes['pagination'] ) ? $attributes['pagination'] : array(), self::PAGINATION_DEFAULTS );
 		$attributes['columns']    = wp_parse_args( is_array( $attributes['columns'] ) ? $attributes['columns'] : array(), self::COLUMNS_DEFAULTS );
 		$attributes['style']      = is_array( $attributes['style'] ) ? $attributes['style'] : array();
+		// Left un-merged with defaults on purpose: StyleBuilder emits only the
+		// values an author set, so an empty typography object has to stay empty.
+		$attributes['typography'] = is_array( $attributes['typography'] ) ? $attributes['typography'] : array();
 
 		// Clamp/sanitize scalars.
 		$attributes['number'] = min( 48, max( 1, absint( $attributes['number'] ) ) );
@@ -452,7 +470,7 @@ class Renderer {
 		if ( ! in_array( $attributes['layout'], array( 'grid', 'list' ), true ) ) {
 			$attributes['layout'] = 'grid';
 		}
-		if ( ! in_array( $attributes['preset'], array( 'classic', 'overlay', 'minimal' ), true ) ) {
+		if ( ! in_array( $attributes['preset'], self::PRESETS, true ) ) {
 			$attributes['preset'] = 'classic';
 		}
 		if ( ! in_array( $attributes['pagination']['type'], array( 'numbers', 'load_more', 'infinite_scroll' ), true ) ) {

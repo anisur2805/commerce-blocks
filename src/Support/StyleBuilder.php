@@ -24,7 +24,12 @@ class StyleBuilder {
 		'imageAspectRatio' => 'image-aspect-ratio',
 		'titleColor'       => 'title-color',
 		'titleHoverColor'  => 'title-hover-color',
-		'titleFontSize'    => 'title-font-size',
+		// Emitted as the desktop step of the responsive chain rather than as the
+		// consumed variable. The tablet and mobile container queries re-point
+		// `--cb-title-font-size` at their own step, falling back to this one; if
+		// this were the consumed variable itself, an author's size would win on
+		// desktop and then be silently dropped in a narrow container.
+		'titleFontSize'    => 'title-font-size-desktop',
 		'priceColor'       => 'price-color',
 		'priceSaleColor'   => 'price-sale-color',
 		'starColor'        => 'star-color',
@@ -36,6 +41,49 @@ class StyleBuilder {
 		'badgeBackground'  => 'badge-bg',
 		'badgeColor'       => 'badge-color',
 	);
+
+	/**
+	 * Card elements that carry their own typography, → CSS custom property stem.
+	 *
+	 * Deliberately a short list. These are the four things an author reads when
+	 * scanning a product card; giving every label and chip its own type controls
+	 * would trade a usable panel for a settings dump.
+	 *
+	 * @var array<string, string>
+	 */
+	private const TYPOGRAPHY_ELEMENTS = array(
+		'title'       => 'title',
+		'price'       => 'price',
+		'description' => 'description',
+		'button'      => 'button',
+	);
+
+	/**
+	 * Typography properties that vary per device, → CSS custom property suffix.
+	 *
+	 * Size and leading are what actually break at a narrow width; weight, tracking
+	 * and casing read the same at any size, so they are emitted once.
+	 *
+	 * @var array<string, string>
+	 */
+	private const TYPOGRAPHY_RESPONSIVE = array(
+		'fontSize'   => 'font-size',
+		'lineHeight' => 'line-height',
+	);
+
+	/**
+	 * Typography properties that apply at every width.
+	 *
+	 * @var array<string, string>
+	 */
+	private const TYPOGRAPHY_STATIC = array(
+		'fontWeight'    => 'font-weight',
+		'letterSpacing' => 'letter-spacing',
+		'textTransform' => 'text-transform',
+	);
+
+	/** Device keys, in cascade order: later steps fall back to earlier ones. */
+	private const DEVICES = array( 'desktop', 'tablet', 'mobile' );
 
 	private array $styles = array();
 
@@ -109,7 +157,90 @@ class StyleBuilder {
 			}
 		}
 
+		// After the style map, so that a typography size beats the legacy
+		// `style.titleFontSize` that writes to the same custom property.
+		self::apply_typography( $builder, is_array( $attributes['typography'] ?? null ) ? $attributes['typography'] : array() );
+
 		return $builder->build();
+	}
+
+	/**
+	 * Emit the per-element typography custom properties.
+	 *
+	 * Only the values an author actually set are emitted; the stylesheet holds the
+	 * defaults, so an untouched grid ships no typography declarations at all and
+	 * a theme's own type scale keeps showing through.
+	 *
+	 * @param self  $builder    Builder to write into.
+	 * @param array $typography The `typography` attribute.
+	 */
+	private static function apply_typography( self $builder, array $typography ): void {
+		foreach ( self::TYPOGRAPHY_ELEMENTS as $element => $stem ) {
+			$settings = is_array( $typography[ $element ] ?? null ) ? $typography[ $element ] : array();
+
+			if ( empty( $settings ) ) {
+				continue;
+			}
+
+			foreach ( self::TYPOGRAPHY_RESPONSIVE as $key => $suffix ) {
+				$per_device = is_array( $settings[ $key ] ?? null ) ? $settings[ $key ] : array();
+
+				foreach ( self::DEVICES as $device ) {
+					$value = self::sanitize_typography_value( $key, (string) ( $per_device[ $device ] ?? '' ) );
+
+					if ( '' !== $value ) {
+						$builder->set( $stem . '-' . $suffix . '-' . $device, $value );
+					}
+				}
+			}
+
+			foreach ( self::TYPOGRAPHY_STATIC as $key => $suffix ) {
+				$value = self::sanitize_typography_value( $key, (string) ( $settings[ $key ] ?? '' ) );
+
+				if ( '' !== $value ) {
+					$builder->set( $stem . '-' . $suffix, $value );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Sanitize one typography value. An unrecognized value is dropped, not
+	 * clamped: a size of "12" with no unit is a mistake, and guessing a unit for
+	 * it would render something the author never asked for.
+	 *
+	 * @param string $key   Typography property key.
+	 * @param string $value Raw value.
+	 */
+	private static function sanitize_typography_value( string $key, string $value ): string {
+		$value = trim( $value );
+
+		if ( '' === $value ) {
+			return '';
+		}
+
+		switch ( $key ) {
+			case 'fontSize':
+				return preg_match( '/^\d+(\.\d+)?(px|rem|em|%|vw)$/', $value ) ? $value : '';
+
+			case 'lineHeight':
+				// Unitless is the useful default for leading — it scales with the
+				// font size rather than fighting it — so the unit is optional here.
+				return preg_match( '/^\d+(\.\d+)?(px|rem|em|%)?$/', $value ) ? $value : '';
+
+			case 'fontWeight':
+				return in_array( $value, array( '100', '200', '300', '400', '500', '600', '700', '800', '900', 'normal', 'bold' ), true ) ? $value : '';
+
+			case 'letterSpacing':
+				// Negative is legitimate: tightening tracking is how large display
+				// text is set.
+				return preg_match( '/^-?\d+(\.\d+)?(px|rem|em)$/', $value ) ? $value : '';
+
+			case 'textTransform':
+				return in_array( $value, array( 'none', 'uppercase', 'lowercase', 'capitalize' ), true ) ? $value : '';
+		}
+
+		return '';
 	}
 
 	/**

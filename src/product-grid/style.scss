@@ -30,10 +30,6 @@
 	--cb-image-aspect-ratio: 1 / 1;
 	--cb-title-color: #18181b;
 	--cb-title-hover-color: var(--cb-accent);
-	// Titles anchor the card, so the default sits one step above the price
-	// rather than level with it — hierarchy has to be legible before an
-	// author touches a single control.
-	--cb-title-font-size: 1.0625rem;
 	--cb-price-color: #3f3f46;
 	--cb-price-sale-color: var(--cb-accent);
 	--cb-star-color: #ca8a04;
@@ -44,6 +40,66 @@
 	--cb-button-radius: 8px;
 	--cb-badge-bg: var(--cb-accent);
 	--cb-badge-color: #fff;
+
+	// ---- Per-element typography (contract; StyleBuilder::TYPOGRAPHY_*) ------
+	//
+	// Size and leading are declared as *two* variables, not one: PHP writes the
+	// `-desktop` step, and the container queries further down re-point the
+	// consumed variable at the tablet or mobile step. It has to work this way
+	// round — if the breakpoints re-pointed the same name the author's inline
+	// value lands on, the only way to preserve that value would be
+	// `var(--x, var(--x))`, which is a self-reference; the custom property
+	// resolves to its guaranteed-invalid value and every element consuming it
+	// loses its size entirely.
+	//
+	// Only the desktop step carries a default. Tablet and mobile are left
+	// undefined on purpose — their fallback *is* the step above, so an
+	// untouched grid renders one scale at every width, exactly as it did
+	// before these controls existed. An author opts into a responsive step by
+	// setting one; nothing is imposed.
+
+	// Titles anchor the card, so the default sits one step above the price
+	// rather than level with it — hierarchy has to be legible before an
+	// author touches a single control. The negative tracking is the amount
+	// that keeps a wrapped two-line product name reading as one object
+	// without turning it into display type.
+	--cb-title-font-size-desktop: 1.0625rem;
+	--cb-title-font-size: var(--cb-title-font-size-desktop);
+	--cb-title-line-height-desktop: 1.35;
+	--cb-title-line-height: var(--cb-title-line-height-desktop);
+	--cb-title-font-weight: 600;
+	--cb-title-letter-spacing: -0.011em;
+	--cb-title-text-transform: none;
+
+	// One step down in both size and weight from the title: the price is data
+	// the shopper looks up, not a second headline competing for the scan.
+	--cb-price-font-size-desktop: 0.9375rem;
+	--cb-price-font-size: var(--cb-price-font-size-desktop);
+	--cb-price-line-height-desktop: 1.5;
+	--cb-price-line-height: var(--cb-price-line-height-desktop);
+	--cb-price-font-weight: 500;
+	--cb-price-letter-spacing: normal;
+	--cb-price-text-transform: none;
+
+	// The only real prose in the card, and the widest measure, so it gets the
+	// most leading: 1.55 on 14px is ~21.7px between baselines.
+	--cb-description-font-size-desktop: 0.875rem;
+	--cb-description-font-size: var(--cb-description-font-size-desktop);
+	--cb-description-line-height-desktop: 1.55;
+	--cb-description-line-height: var(--cb-description-line-height-desktop);
+	--cb-description-font-weight: 400;
+	--cb-description-letter-spacing: normal;
+	--cb-description-text-transform: none;
+
+	// A label inside a 40px control, so its leading exists to centre one line
+	// optically, not to space paragraphs — 1.2 on 14px is a 16.8px line box.
+	--cb-button-font-size-desktop: 0.875rem;
+	--cb-button-font-size: var(--cb-button-font-size-desktop);
+	--cb-button-line-height-desktop: 1.2;
+	--cb-button-line-height: var(--cb-button-line-height-desktop);
+	--cb-button-font-weight: 600;
+	--cb-button-letter-spacing: normal;
+	--cb-button-text-transform: none;
 
 	// ---- Supporting tokens (craft layer, not part of the PHP contract) --
 
@@ -188,12 +244,43 @@
 			minmax(max(var(--cb-card-min), calc((100% - (var(--cb-columns-tablet) - 1) * var(--cb-grid-gap)) / var(--cb-columns-tablet))), 1fr)
 		);
 	}
+
+	// Type follows the same container the columns do, and for the same reason:
+	// a 645px content well in a 1400px window is where a 17px title inside a
+	// 150px column breaks, and a viewport query cannot see that column at all.
+	//
+	// Carried by `.cb-grid__list` rather than the block root because the root
+	// is *outside* the query container — `container-type` lives on `.cb-grid`,
+	// so only its descendants can answer the query. Cards inherit from here.
+	.cb-grid__list {
+		--cb-title-font-size: var(--cb-title-font-size-tablet, var(--cb-title-font-size-desktop));
+		--cb-title-line-height: var(--cb-title-line-height-tablet, var(--cb-title-line-height-desktop));
+		--cb-price-font-size: var(--cb-price-font-size-tablet, var(--cb-price-font-size-desktop));
+		--cb-price-line-height: var(--cb-price-line-height-tablet, var(--cb-price-line-height-desktop));
+		--cb-description-font-size: var(--cb-description-font-size-tablet, var(--cb-description-font-size-desktop));
+		--cb-description-line-height: var(--cb-description-line-height-tablet, var(--cb-description-line-height-desktop));
+		--cb-button-font-size: var(--cb-button-font-size-tablet, var(--cb-button-font-size-desktop));
+		--cb-button-line-height: var(--cb-button-line-height-tablet, var(--cb-button-line-height-desktop));
+	}
 }
 
 @container cb-grid (max-width: 480px) {
 
 	.cb-layout-grid .cb-grid__list {
 		grid-template-columns: repeat(var(--cb-columns-mobile), minmax(0, 1fr));
+	}
+
+	// Mobile falls back through tablet before desktop, so an author who sets a
+	// tablet step and stops does not get their desktop size back at 400px.
+	.cb-grid__list {
+		--cb-title-font-size: var(--cb-title-font-size-mobile, var(--cb-title-font-size-tablet, var(--cb-title-font-size-desktop)));
+		--cb-title-line-height: var(--cb-title-line-height-mobile, var(--cb-title-line-height-tablet, var(--cb-title-line-height-desktop)));
+		--cb-price-font-size: var(--cb-price-font-size-mobile, var(--cb-price-font-size-tablet, var(--cb-price-font-size-desktop)));
+		--cb-price-line-height: var(--cb-price-line-height-mobile, var(--cb-price-line-height-tablet, var(--cb-price-line-height-desktop)));
+		--cb-description-font-size: var(--cb-description-font-size-mobile, var(--cb-description-font-size-tablet, var(--cb-description-font-size-desktop)));
+		--cb-description-line-height: var(--cb-description-line-height-mobile, var(--cb-description-line-height-tablet, var(--cb-description-line-height-desktop)));
+		--cb-button-font-size: var(--cb-button-font-size-mobile, var(--cb-button-font-size-tablet, var(--cb-button-font-size-desktop)));
+		--cb-button-line-height: var(--cb-button-line-height-mobile, var(--cb-button-line-height-tablet, var(--cb-button-line-height-desktop)));
 	}
 }
 
@@ -206,12 +293,38 @@
 		.cb-layout-grid .cb-grid__list {
 			grid-template-columns: repeat(var(--cb-columns-tablet), minmax(0, 1fr));
 		}
+
+		// Same re-point, same element, viewport-driven. Without this the tablet
+		// and mobile typography steps would be dead controls in Firefox ESR and
+		// anything older than Safari 16 — the author sets a value in the panel
+		// and nothing ever happens.
+		.cb-grid__list {
+			--cb-title-font-size: var(--cb-title-font-size-tablet, var(--cb-title-font-size-desktop));
+			--cb-title-line-height: var(--cb-title-line-height-tablet, var(--cb-title-line-height-desktop));
+			--cb-price-font-size: var(--cb-price-font-size-tablet, var(--cb-price-font-size-desktop));
+			--cb-price-line-height: var(--cb-price-line-height-tablet, var(--cb-price-line-height-desktop));
+			--cb-description-font-size: var(--cb-description-font-size-tablet, var(--cb-description-font-size-desktop));
+			--cb-description-line-height: var(--cb-description-line-height-tablet, var(--cb-description-line-height-desktop));
+			--cb-button-font-size: var(--cb-button-font-size-tablet, var(--cb-button-font-size-desktop));
+			--cb-button-line-height: var(--cb-button-line-height-tablet, var(--cb-button-line-height-desktop));
+		}
 	}
 
 	@media (max-width: 480px) {
 
 		.cb-layout-grid .cb-grid__list {
 			grid-template-columns: repeat(var(--cb-columns-mobile), minmax(0, 1fr));
+		}
+
+		.cb-grid__list {
+			--cb-title-font-size: var(--cb-title-font-size-mobile, var(--cb-title-font-size-tablet, var(--cb-title-font-size-desktop)));
+			--cb-title-line-height: var(--cb-title-line-height-mobile, var(--cb-title-line-height-tablet, var(--cb-title-line-height-desktop)));
+			--cb-price-font-size: var(--cb-price-font-size-mobile, var(--cb-price-font-size-tablet, var(--cb-price-font-size-desktop)));
+			--cb-price-line-height: var(--cb-price-line-height-mobile, var(--cb-price-line-height-tablet, var(--cb-price-line-height-desktop)));
+			--cb-description-font-size: var(--cb-description-font-size-mobile, var(--cb-description-font-size-tablet, var(--cb-description-font-size-desktop)));
+			--cb-description-line-height: var(--cb-description-line-height-mobile, var(--cb-description-line-height-tablet, var(--cb-description-line-height-desktop)));
+			--cb-button-font-size: var(--cb-button-font-size-mobile, var(--cb-button-font-size-tablet, var(--cb-button-font-size-desktop)));
+			--cb-button-line-height: var(--cb-button-line-height-mobile, var(--cb-button-line-height-tablet, var(--cb-button-line-height-desktop)));
 		}
 	}
 }
@@ -398,10 +511,14 @@
 	align-items: flex-start;
 }
 
-// These presets render a padding-less card, so the badge inset collapses to
-// the plain gutter.
+// These presets render a padding-less card — the image runs to the card edge
+// and the text block carries the padding instead — so the badge inset collapses
+// to the plain gutter rather than clearing a card padding that is not there.
 .cb-preset-overlay .cb-card__badges,
-.cb-preset-minimal .cb-card__badges {
+.cb-preset-minimal .cb-card__badges,
+.cb-preset-bordered .cb-card__badges,
+.cb-preset-spotlight .cb-card__badges,
+.cb-preset-split .cb-card__badges {
 	--cb-badge-inset: var(--cb-space-sm);
 }
 
@@ -490,11 +607,22 @@
 .cb-card__title {
 	margin: 0 0 var(--cb-space-2xs);
 	font-size: var(--cb-title-font-size);
-	font-weight: 600;
-	line-height: 1.35;
-	letter-spacing: -0.011em;
+	font-weight: var(--cb-title-font-weight);
+	line-height: var(--cb-title-line-height);
+	letter-spacing: var(--cb-title-letter-spacing);
+	text-transform: var(--cb-title-text-transform);
 
 	a {
+		// The anchor is what most theme and WooCommerce selectors actually
+		// target — `.woocommerce ul.products li.product a` sizes the link, not
+		// the heading — so a theme rule one element deeper would quietly beat
+		// the author's title settings. Restating the inherited values keeps the
+		// controls authoritative without raising specificity anywhere else.
+		font-size: inherit;
+		font-weight: inherit;
+		line-height: inherit;
+		letter-spacing: inherit;
+		text-transform: inherit;
 		color: var(--cb-title-color);
 		text-decoration: none;
 		// Underline drawn as a background so it can animate; `text-decoration`
@@ -525,17 +653,21 @@
 	}
 }
 
-// The price is supporting data, not a second headline: one step down in
-// size and weight from the title, tabular so columns of prices align, and
-// carrying the accent only when there is a sale to signal.
+// The price is supporting data, not a second headline: tabular so columns of
+// prices align down a row of cards, and carrying the accent only when there is
+// a sale to signal.
 .cb-card__price {
 	margin: 0;
-	font-size: 0.9375rem;
-	font-weight: 500;
-	line-height: 1.5;
+	font-size: var(--cb-price-font-size);
+	font-weight: var(--cb-price-font-weight);
+	line-height: var(--cb-price-line-height);
+	letter-spacing: var(--cb-price-letter-spacing);
+	text-transform: var(--cb-price-text-transform);
 	color: var(--cb-price-color);
 	font-variant-numeric: tabular-nums;
 
+	// Both struck and sale prices are sized in `em` so they track whatever the
+	// author set on the parent instead of pinning themselves to 15px.
 	del {
 		margin-right: var(--cb-space-2xs);
 		color: var(--cb-subtle-color);
@@ -544,6 +676,11 @@
 		text-decoration-thickness: 1px;
 	}
 
+	// Fixed rather than derived from --cb-price-font-weight: CSS has no way to
+	// step a weight up by one when the source value may be the keyword `bold`,
+	// so an author who sets the price heavier than 600 will see the sale price
+	// render at the same weight as the struck one. The accent colour still
+	// carries the signal in that case.
 	ins {
 		text-decoration: none;
 		font-weight: 600;
@@ -553,9 +690,12 @@
 
 .cb-card__description {
 	margin: var(--cb-space-xs) 0 0;
-	font-size: 0.875rem;
+	font-size: var(--cb-description-font-size);
+	font-weight: var(--cb-description-font-weight);
+	line-height: var(--cb-description-line-height);
+	letter-spacing: var(--cb-description-letter-spacing);
+	text-transform: var(--cb-description-text-transform);
 	color: var(--cb-muted-color);
-	line-height: 1.55;
 }
 
 // ---------------------------------------------------------------------------
@@ -598,9 +738,11 @@
 	border: none;
 	border-radius: var(--cb-button-radius);
 	font-family: inherit;
-	font-size: 0.875rem;
-	font-weight: 600;
-	line-height: 1.2;
+	font-size: var(--cb-button-font-size);
+	font-weight: var(--cb-button-font-weight);
+	line-height: var(--cb-button-line-height);
+	letter-spacing: var(--cb-button-letter-spacing);
+	text-transform: var(--cb-button-text-transform);
 	text-decoration: none;
 	text-align: center;
 	cursor: pointer;
@@ -1575,7 +1717,10 @@
 	border-radius: 3px;
 	background: transparent;
 	color: var(--cb-title-color);
-	font-weight: 600;
+	// Reads through to the author's button weight instead of pinning 600 here.
+	// Minimal's identity is the missing button box, not a fixed weight, so an
+	// author who sets a lighter or heavier label still gets it.
+	font-weight: var(--cb-button-font-weight);
 	text-decoration: none;
 	text-underline-offset: 4px;
 	text-decoration-thickness: 1px;
@@ -1612,6 +1757,362 @@
 .cb-preset-minimal.cb-layout-list .cb-grid__list {
 	row-gap: var(--cb-grid-gap);
 }
+
+// Bordered — flat and architectural. No shadow, no rounding to speak of, a
+// single hairline doing all the edge definition, and the photograph running
+// clean into that hairline on three sides. The card padding moves off the
+// wrapper and onto the text block, which keeps the author's padding control
+// meaningful (it still governs the text inset) while letting the image be
+// flush. A rule and a footer band separate the controls from the copy, so the
+// card reads as a catalogue entry rather than a floating tile.
+.cb-preset-bordered {
+	// Visible by default, unlike the base `transparent`: without a border there
+	// is no preset. 18% of the title colour measures a ~#d9d9dc hairline on
+	// white — present at a glance, gone when you look at it.
+	--cb-card-border-color: color-mix(in srgb, var(--cb-title-color) 18%, transparent);
+	--cb-card-radius: 4px;
+	--cb-button-radius: 3px;
+	// The base card stacks a hairline ring on top of the shadow for edge
+	// definition on light backgrounds. Here the border is that edge, and the
+	// two together render as a 2px double line.
+	--cb-ring-color: transparent;
+	--cb-media-gap: 0;
+}
+
+.cb-preset-bordered .cb-card__inner {
+	padding: 0;
+	// Clips the flush image to the 4px corner. Nothing else in the card
+	// overflows, so this costs nothing.
+	overflow: hidden;
+	box-shadow: none;
+	// The base rule also transitions box-shadow, which this preset has none of.
+	// Transform stays: `.cb-hover-card-lift` and `-zoom` are independent author
+	// controls, and dropping it here would make them snap.
+	transition:
+		transform var(--cb-duration-base) var(--cb-ease-out),
+		border-color var(--cb-duration-base) var(--cb-ease-standard);
+}
+
+// Beats `.cb-hover-card-*` on source order at equal specificity, deliberately:
+// a raised shadow is the one thing this preset is defined by not having. The
+// hover signal is the border stepping from 18% to 45%, which is the same jump
+// the chips and pagination buttons already use.
+.cb-preset-bordered .cb-card__inner:hover,
+.cb-preset-bordered .cb-card__inner:focus-within {
+	box-shadow: none;
+	border-color: color-mix(in srgb, var(--cb-title-color) 45%, transparent);
+}
+
+.cb-preset-bordered .cb-card__media {
+	border-radius: 0;
+}
+
+.cb-preset-bordered .cb-card__content {
+	padding: var(--cb-card-padding);
+}
+
+// A rule the full width of the card, not one inset by the text padding: the
+// negative inline margins pull the band back out to the card edges, and the
+// negative bottom margin cancels the content's own bottom padding so the band
+// sits flush against the card's lower hairline. Grid only — in a list row the
+// content is beside the image, so a full-bleed rule would run underneath it.
+.cb-preset-bordered.cb-layout-grid .cb-card__actions {
+	margin-top: auto;
+	margin-inline: calc(var(--cb-card-padding) * -1);
+	margin-bottom: calc(var(--cb-card-padding) * -1);
+	padding: var(--cb-space-sm) var(--cb-card-padding);
+	border-top: 1px solid var(--cb-card-border-color);
+}
+
+.cb-preset-bordered.cb-layout-list .cb-card__actions {
+	margin-top: var(--cb-space-md);
+	padding-top: var(--cb-space-md);
+	border-top: 1px solid var(--cb-card-border-color);
+}
+
+// The base list row spaces image from text with a 24px gap. Here the text block
+// carries its own padding, so the gap would double it.
+.cb-preset-bordered.cb-layout-list .cb-card__inner {
+	gap: 0;
+}
+
+// Flush means flush on all four edges. The base list rule centres a media box
+// that keeps its own aspect ratio, so in a padding-less card the photograph
+// floats with a band of card background above and below it — measured at 55px
+// on a 1:1 image in a 300px row, which is the exact seam these two presets
+// exist to remove. Stretching the panel and cropping into it is the row
+// equivalent of the flush top image their grid layout gets.
+//
+// Split is deliberately absent: in list layout it keeps the card's padding and
+// the base row geometry, so its image is meant to sit inside the card, not run
+// off it.
+.cb-preset-bordered.cb-layout-list .cb-card__inner,
+.cb-preset-spotlight.cb-layout-list .cb-card__inner {
+	align-items: stretch;
+	// A row carrying nothing but a title and a price is about 70px tall, at
+	// which point a 26%-wide panel reads as a colour strip, not a product shot.
+	min-height: 148px;
+}
+
+// Same trap as the split preset: left in normal flow the permalink wrapper
+// collapses around an out-of-flow image and the photograph stops being a link.
+.cb-preset-bordered.cb-layout-list .cb-card__media a,
+.cb-preset-spotlight.cb-layout-list .cb-card__media a {
+	position: absolute;
+	inset: 0;
+}
+
+.cb-preset-bordered.cb-layout-list .cb-card__image,
+.cb-preset-spotlight.cb-layout-list .cb-card__image {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	aspect-ratio: auto;
+	object-fit: cover;
+}
+
+// Spotlight — image-led. At rest the card is a photograph with a name and a
+// price under it and nothing else; the controls live in a band that fades and
+// rises over the bottom of the image on hover or keyboard focus.
+//
+// The band is absolutely positioned at all times, not just when revealed, so
+// the card's height never depends on its state — a row of cards cannot reflow
+// when the pointer crosses it.
+.cb-preset-spotlight {
+	--cb-card-radius: 16px;
+	// Quiet at rest is the whole idea: the flat step, not the resting elevation
+	// ramp, so the photograph is the only thing with weight on the page.
+	--cb-card-shadow: var(--cb-elevation-flat);
+	--cb-ring-color: transparent;
+	--cb-media-gap: 0;
+	// The distance the band travels as it appears. A token rather than a
+	// literal so `prefers-reduced-motion` can zero it without restating the
+	// four-class selector the reveal needs.
+	--cb-spotlight-reveal-shift: 10px;
+}
+
+.cb-preset-spotlight .cb-card__inner {
+	padding: 0;
+	overflow: hidden;
+	border-color: transparent;
+}
+
+// Square, because the card's own `overflow: hidden` is already rounding the two
+// top corners; an image radius on top of that draws a second, smaller curve
+// inside the first.
+.cb-preset-spotlight .cb-card__media {
+	border-radius: 0;
+}
+
+.cb-preset-spotlight .cb-card__content {
+	padding: var(--cb-card-padding);
+}
+
+.cb-preset-spotlight.cb-layout-list .cb-card__inner {
+	gap: 0;
+}
+
+// Everything below is gated on the card actually having an image. Where images
+// are switched off there is nothing to overlay, and the controls have to stay
+// in the flow — so the geometry is scoped by `:has()`, which also means a
+// browser without `:has()` support drops the whole block and gets a plain card
+// with permanently visible actions rather than a card whose controls are
+// nowhere. Grid only: in a list row the content sits beside a 200px media
+// column, and `bottom: 100%` would float the band above empty space.
+.cb-preset-spotlight.cb-layout-grid .cb-card__inner:has(.cb-card__media) {
+
+	// The positioning anchor. `.cb-card__content` starts exactly at the media's
+	// bottom edge (--cb-media-gap is 0 for this preset), so `bottom: 100%`
+	// against its padding box lands the band's lower edge on that seam without
+	// anyone needing to know how tall the image is.
+	.cb-card__content {
+		position: relative;
+	}
+
+	.cb-card__actions {
+		--cb-focus-color: #fff;
+
+		position: absolute;
+		inset-inline: 0;
+		bottom: 100%;
+		z-index: 2;
+		margin: 0;
+		// Asymmetric: the extra room at the top is where the scrim fades out, so
+		// the controls are not sitting on the gradient's transition.
+		padding: var(--cb-space-xl) var(--cb-space-sm) var(--cb-space-sm);
+		// Sized to the band, not the image: white controls need roughly 0.7
+		// alpha under them to hold 4.5:1 against a pale product shot, and the
+		// top of the ramp only has to reach zero before the image's midpoint.
+		background: linear-gradient(
+			to top,
+			rgba(9, 9, 11, 0.9) 0%,
+			rgba(9, 9, 11, 0.72) 46%,
+			rgba(9, 9, 11, 0) 100%
+		);
+		opacity: 0;
+		transform: translateY(var(--cb-spotlight-reveal-shift));
+		// Opacity, never `visibility` or `display`: the add-to-cart has to stay
+		// in the tab order so that tabbing to it is what triggers the reveal.
+		// A hidden control cannot focus itself into view.
+		pointer-events: none;
+		transition:
+			opacity var(--cb-duration-base) var(--cb-ease-standard),
+			transform var(--cb-duration-base) var(--cb-ease-out);
+	}
+
+	&:hover .cb-card__actions,
+	&:focus-within .cb-card__actions {
+		opacity: 1;
+		transform: none;
+		pointer-events: auto;
+	}
+
+	// Light-on-dark, matching the overlay preset: the band is a scrim over a
+	// photograph, so the neutral chip and near-black button of the base card
+	// disappear into it.
+	.cb-add-to-cart {
+		background: rgba(255, 255, 255, 0.96);
+		color: #18181b;
+	}
+
+	.cb-add-to-cart:hover,
+	.cb-add-to-cart:focus {
+		background: #fff;
+		color: #18181b;
+		box-shadow: 0 6px 16px -8px rgba(9, 9, 11, 0.5);
+	}
+
+	.cb-card__action {
+		background: rgba(255, 255, 255, 0.16);
+		border-color: rgba(255, 255, 255, 0.4);
+		color: #fff;
+		backdrop-filter: blur(6px);
+	}
+
+	.cb-card__action:hover {
+		background: rgba(255, 255, 255, 0.9);
+		border-color: #fff;
+		color: #18181b;
+	}
+
+	// Same reasoning as the overlay preset: a 12% tint of the surface colour is
+	// invisible against a photograph, so the saved states go solid.
+	.cb-card__action--wishlist.is-active,
+	.cb-card__action--wishlist.is-active:hover {
+		background: var(--cb-badge-bg);
+		border-color: #fff;
+		color: var(--cb-badge-color);
+	}
+
+	.cb-card__action--compare.is-active,
+	.cb-card__action--compare.is-active:hover {
+		background: #fff;
+		border-color: #fff;
+		color: #18181b;
+	}
+
+	// Touch devices never fire hover, and `:focus-within` only arrives after a
+	// tap that has nowhere to land. On these the band is simply always there —
+	// the card is a little busier, and every control is reachable.
+	@media (hover: none) {
+
+		.cb-card__actions {
+			opacity: 1;
+			transform: none;
+			pointer-events: auto;
+		}
+	}
+}
+
+// Split — a horizontal mini-card inside grid layout: an image panel on the
+// left at a fixed proportion of the card, copy on the right, both vertically
+// centred. Useful for "recently viewed" or sidebar rails, where a stacked card
+// wastes the width it has and a full list row wastes the column it is in.
+.cb-preset-split {
+	// A split card has to fit an image panel, a title, a price and a control
+	// row across its width — below ~360px the text column drops under 180px and
+	// the add-to-cart starts wrapping onto its own line every time. The floor is
+	// higher than the base 180px for exactly that reason; the author's column
+	// count still wins wherever it fits.
+	--cb-card-min: 360px;
+	--cb-media-gap: 0;
+}
+
+.cb-preset-split.cb-layout-grid .cb-card__inner {
+	flex-direction: row;
+	// Stretch, not centre: the image is a panel that runs the full height of the
+	// card, and the copy is centred inside its own half instead.
+	align-items: stretch;
+	gap: 0;
+	padding: 0;
+	overflow: hidden;
+	// Floor for a card carrying nothing but a title: below this the image panel
+	// stops being a picture and becomes a colour swatch.
+	min-height: 150px;
+}
+
+// 38%, not a fixed pixel width: at 360px the panel is 137px and at 560px it is
+// 213px, so the image keeps its share of the card across the whole column range
+// instead of shrinking to a thumbnail in a wide one.
+.cb-preset-split.cb-layout-grid .cb-card__media {
+	flex: 0 0 38%;
+	margin-bottom: 0;
+	border-radius: 0;
+}
+
+// The permalink wrapper has to be given the panel's box explicitly. Left in
+// normal flow it collapses to zero height around an out-of-flow image, and the
+// product photo — one of the two things a shopper clicks on a card — stops
+// being a link target at all.
+.cb-preset-split.cb-layout-grid .cb-card__media a {
+	position: absolute;
+	inset: 0;
+}
+
+// The panel has no intrinsic height — it takes the row's — so the image is
+// positioned rather than sized. `height: 100%` here would resolve against that
+// permalink `<a>`, which is the same trap the overlay preset documents.
+.cb-preset-split.cb-layout-grid .cb-card__image {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	aspect-ratio: auto;
+	object-fit: cover;
+	border-radius: 0;
+}
+
+.cb-preset-split.cb-layout-grid .cb-card__content {
+	flex: 1 1 auto;
+	justify-content: center;
+	min-width: 0;
+	padding: var(--cb-card-padding);
+}
+
+// `margin-top: auto` is a grid-card device for aligning buttons across a row of
+// cards of unequal height. In a card whose copy is centred it just tears the
+// control row away from the price it belongs to.
+.cb-preset-split .cb-card__actions {
+	margin-top: var(--cb-space-sm);
+	padding-top: 0;
+}
+
+// Badges anchor to `.cb-card__inner`, which in this preset is the full-width
+// row rather than the image — so a top-right badge would park at the far edge
+// of the card, over the copy, detached from the picture. Same resolution as
+// list layout: both corners collapse onto the image's leading corner.
+.cb-preset-split.cb-layout-grid .cb-card__badges {
+	right: auto;
+	left: var(--cb-badge-inset);
+	align-items: flex-start;
+}
+
+// List layout is already a horizontal row, so the preset deliberately adds no
+// geometry there — re-declaring `flex-direction: row` and a media width on top
+// of the list rules would fight them, not extend them. Only the tightened
+// action spacing above carries over, which is what makes a split card in list
+// view still read as the same preset.
 
 // ---------------------------------------------------------------------------
 // Accessibility & motion
@@ -1671,6 +2172,15 @@
 	.cb-preset-classic .cb-card__inner:hover::after,
 	.cb-preset-classic .cb-card__inner:focus-within::after {
 		opacity: 1;
+	}
+
+	// Spotlight's action band still appears on hover and focus — it is the only
+	// route to those controls on a pointer device, so suppressing the reveal
+	// would remove functionality, not decoration. What goes is the travel: the
+	// band cross-fades in place instead of rising. Zeroing the token beats
+	// restating the `:has()`-scoped selector the reveal is written against.
+	.cb-preset-spotlight {
+		--cb-spotlight-reveal-shift: 0;
 	}
 
 	// The spinners are the one place motion carries information, so they keep

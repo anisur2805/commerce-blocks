@@ -3,6 +3,20 @@
 All notable changes to Commerce Blocks are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-07-30
+
+### Added
+- Three more card presets, bringing the total to six. **Bordered** is flat and architectural: a hairline edge, a tight radius, the image running to the card's edges and a rule above the action row. **Spotlight** keeps the card quiet at rest and slides the action chips up over the bottom of the image on hover or keyboard focus, behind a scrim. **Split** puts the image beside the copy in a compact horizontal card, inside grid layout.
+- Spotlight reserves the space its controls occupy, so a card is the same height before and after the reveal, and the controls stay tabbable throughout — the reveal is `opacity`/`transform` and `pointer-events`, never `visibility`. Under `@media (hover: none)` they are simply always visible, because a control that only appears on hover does not exist on a phone.
+- Split raises its own `--cb-card-min` floor. A horizontal card needs roughly twice the width of a vertical one before the copy stops being a column of single words.
+- Per-element typography, with responsive controls. Title, price, description and add-to-cart each take a font size, line height, weight, letter spacing and text transform, and size and line height take a separate value per device.
+- The device switcher in the editor is the familiar desktop / tablet / mobile row. Tablet and mobile show the value they inherit as a placeholder, so an author can see what they are overriding rather than guessing at an empty field.
+
+### Changed
+- Responsive typography is driven by the same container queries as the columns, not by the viewport — a grid in a 620px block-theme content area gets the tablet size in a maximised window, because that is the width the card actually has. The `@supports not (container-type: inline-size)` fallback keeps the old viewport behaviour for browsers without container queries.
+- `style.titleFontSize` is emitted as `--cb-title-font-size-desktop` rather than `--cb-title-font-size`. The consumed property is re-pointed at each breakpoint, so writing to it directly would have meant an author's size applying on desktop and being silently dropped in a narrow container. The block attribute is unchanged; **theme CSS that overrides `--cb-title-font-size` should target `--cb-title-font-size-desktop` instead.**
+- A typography value that does not parse is dropped rather than coerced. A font size of `16` with no unit is a mistake, and guessing `px` for it renders something the author never asked for.
+
 ## [1.4.1] - 2026-07-30
 
 ### Fixed

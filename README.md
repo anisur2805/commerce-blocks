@@ -38,7 +38,9 @@ Then activate the plugin in WordPress. Add the **Product Grid** block from the "
 - Pagination: numbered, load more, infinite scroll (with a keyboard/AT fallback)
 - AJAX add-to-cart via the WooCommerce Store API, with graceful nonce/token recovery
 - Sale/New badges with configurable text, position, and style
+- Six card presets: Classic, Bordered, Minimal, Overlay, Spotlight, Split
 - Curated style controls serialized to `--cb-*` CSS custom properties
+- Per-element typography (title, price, description, button) with desktop/tablet/mobile sizes, resolved from the block's own width via container queries
 - Starter block patterns (clean grid, sale grid, featured list)
 - Theme-overridable templates (`yourtheme/commerce-blocks/{template}.php`)
 - WCAG 2.1 AA target: ARIA live announcements, `aria-busy`, keyboard-operable controls, `prefers-reduced-motion` support

@@ -160,7 +160,10 @@
 			"enum": [
 				"classic",
 				"overlay",
-				"minimal"
+				"minimal",
+				"bordered",
+				"spotlight",
+				"split"
 			]
 		},
 		"display": {
@@ -393,6 +396,24 @@
 				},
 				"badgeColor": {
 					"type": "string"
+				}
+			}
+		},
+		"typography": {
+			"type": "object",
+			"default": {},
+			"properties": {
+				"title": {
+					"type": "object"
+				},
+				"price": {
+					"type": "object"
+				},
+				"description": {
+					"type": "object"
+				},
+				"button": {
+					"type": "object"
 				}
 			}
 		},

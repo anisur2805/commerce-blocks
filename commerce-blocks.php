@@ -3,7 +3,7 @@
  * Plugin Name: Commerce Blocks
  * Plugin URI: https://github.com/anisur2805/commerce-blocks
  * Description: A modern, SSR-first, block-native WooCommerce product-grid plugin with live filtering, pagination, and AJAX add-to-cart.
- * Version: 1.4.1
+ * Version: 1.5.0
  * Author: Anisur Rahman
  * Author URI: https://github.com/anisur2805
  * License: GPL-2.0-or-later
@@ -21,7 +21,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'COMMERCE_BLOCKS_VERSION', '1.4.1' );
+define( 'COMMERCE_BLOCKS_VERSION', '1.5.0' );
 define( 'COMMERCE_BLOCKS_FILE', __FILE__ );
 define( 'COMMERCE_BLOCKS_PATH', plugin_dir_path( __FILE__ ) );
 define( 'COMMERCE_BLOCKS_URL', plugin_dir_url( __FILE__ ) );

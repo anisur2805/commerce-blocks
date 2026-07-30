@@ -65,6 +65,17 @@
 	}
 }
 
+// Per-element device switcher in the Typography panel.
+//
+// A wrapper element rather than a className on ToggleGroupControl itself: that
+// prop lands on the inner radio group, not on the BaseControl wrapper, so
+// spacing set through it would sit inside the control instead of around it.
+// The switcher is a mode control for the two fields under it, not a setting of
+// its own, so the gap below it stays tighter than the gap between controls.
+.cb-editor-device-switcher {
+	margin-bottom: 12px;
+}
+
 // ServerSideRender preview states.
 .cb-editor-preview {
 	position: relative;
