@@ -3,6 +3,21 @@
 All notable changes to Commerce Blocks are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-07-30
+
+### Added
+- A wishlist page. Saving a product was only half a feature while there was nowhere to go and look at what was saved. A **Wishlist** page is created once, on the first admin request after upgrading, holding a Product Grid block with the Wishlist query type — and it can be pointed at any other page from Settings → Commerce Blocks.
+- A "Wishlist (n)" link above any grid that shows the wishlist control, linking to that page. The count is rendered server-side so it is right on first paint, and every link on the page updates as products are saved. Hidden on the wishlist page itself.
+- Unsaving a product on the wishlist page removes its card, instead of leaving a product sitting in a list that claims everything in it is saved.
+
+### Fixed
+- **Card buttons stopped working after any grid re-render.** The Interactivity runtime binds `data-wp-on--*` once, at hydration, and ships no MutationObserver, but the card list is replaced with `innerHTML` on every filter, page change and view switch. Add to cart, Quick View and the wishlist heart were all inert from the first re-render onwards. Card controls are now bound by delegation from the document, which behaves the same before and after the swap. The store actions remain registered, and skip an event a directive already handled, so a theme template override still carrying the old attributes fires once rather than twice.
+- Saved and unsaved hearts were hard to tell apart — both were the same filled glyph, distinguished only by a faint tint. The heart is now outlined until saved and filled once saved.
+- The card action row overflowed the card, and in the last column the block, when the add-to-cart label and three action chips did not fit. The row wraps, the add-to-cart can shrink, and its label truncates rather than growing to two lines.
+
+### Security
+- Grids that render per-visitor state (the wishlist hearts and count, or the Recently Viewed / Wishlist query types) now set `DONOTCACHEPAGE`. Without it a full-page cache keyed on the URL alone can serve one shopper's saved products to the next. The REST responses already sent `Cache-Control: private, no-store`; the rendered page did not.
+
 ## [1.2.0] - 2026-07-29
 
 ### Added

@@ -4,7 +4,7 @@ Tags: woocommerce, product-grid, gutenberg-blocks, storefront, ecommerce
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,7 +26,7 @@ The technical spine is server-side rendering (SSR) with the WordPress Interactiv
 * AJAX add-to-cart from the grid
 * Sale and new badges with configurable text and positioning
 * Quick View modal with an image gallery, quantity, stock detail, and add-to-cart for simple products
-* Wishlist: save products from any card, kept in the account for signed-in shoppers and in a cookie for guests
+* Wishlist: save products from any card, kept in the account for signed-in shoppers and in a cookie for guests, with a dedicated wishlist page
 * Curated style controls with CSS custom properties
 * Fully accessible (WCAG 2.1 AA target)
 * RTL-ready
@@ -61,6 +61,15 @@ Yes. The plugin uses CSS custom properties for all themeable values, and templat
 
 == Changelog ==
 
+= 1.3.0 =
+* Added a Wishlist page, created for you on upgrade and changeable from Settings → Commerce Blocks, so shoppers have somewhere to see what they saved.
+* Added a "Wishlist (n)" link above the grid, with a count that stays in step as products are saved.
+* Unsaving a product on the wishlist page now removes its card.
+* Fixed card buttons (add to cart, Quick View, the wishlist heart) doing nothing after a filter, a page change or a view switch.
+* Fixed saved and unsaved hearts looking almost identical — the heart is now outlined until saved and filled once saved.
+* Fixed the card action row overflowing the card when the button label and the action icons did not fit.
+* Pages with per-visitor grid content now tell full-page caches not to cache them.
+
 = 1.2.0 =
 * Added Wishlist. The heart on each card now works: saved products are kept in the account for signed-in shoppers and in a cookie for guests, and a guest's list is merged into their account when they sign in.
 * Added a "Wishlist" query type, so a My Wishlist page is just a Product Grid block with that option selected — no extra block needed.
@@ -84,6 +93,9 @@ Yes. The plugin uses CSS custom properties for all themeable values, and templat
 * Initial release: Product Grid/List block with query builder, live AJAX filtering, numbered/load-more/infinite-scroll pagination, AJAX add-to-cart, badges, curated style controls, starter patterns, and theme-overridable templates.
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+Adds a Wishlist page and fixes card buttons going dead after a filter or page change. A "Wishlist" page is created on upgrade if you do not already have one set.
 
 = 1.2.0 =
 Adds a working Wishlist and a Wishlist query type for building a saved-products page. No breaking changes.

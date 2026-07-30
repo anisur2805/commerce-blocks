@@ -155,7 +155,6 @@ $commerce_blocks_gallery_ids = $commerce_blocks_secondary_hover ? $commerce_bloc
 								type="button"
 								class="cb-add-to-cart button"
 								data-product-id="<?php echo esc_attr( (string) $commerce_blocks_product->get_id() ); ?>"
-								data-wp-on--click="actions.addToCart"
 							>
 								<span class="cb-add-to-cart__label"><?php echo esc_html( $commerce_blocks_product->add_to_cart_text() ); ?></span>
 							</button>
@@ -176,13 +175,13 @@ $commerce_blocks_gallery_ids = $commerce_blocks_secondary_hover ? $commerce_bloc
 					?>
 
 					<?php if ( $commerce_blocks_show_quick_view ) : ?>
-						<button type="button" class="cb-card__action cb-card__action--quick-view" data-cb-module="quick-view" data-product-id="<?php echo esc_attr( (string) $commerce_blocks_product->get_id() ); ?>" data-wp-on--click="actions.openQuickView" title="<?php esc_attr_e( 'Quick View', 'commerce-blocks' ); ?>">
+						<button type="button" class="cb-card__action cb-card__action--quick-view" data-cb-module="quick-view" data-product-id="<?php echo esc_attr( (string) $commerce_blocks_product->get_id() ); ?>" title="<?php esc_attr_e( 'Quick View', 'commerce-blocks' ); ?>">
 							<span class="screen-reader-text"><?php esc_html_e( 'Quick view', 'commerce-blocks' ); ?></span>
 							<span aria-hidden="true" class="dashicons dashicons-visibility"></span>
 						</button>
 					<?php endif; ?>
 					<?php if ( $commerce_blocks_show_wishlist ) : ?>
-						<button type="button" class="cb-card__action cb-card__action--wishlist<?php echo $commerce_blocks_in_wishlist ? ' is-active' : ''; ?>" data-cb-module="wishlist" data-product-id="<?php echo esc_attr( (string) $commerce_blocks_product->get_id() ); ?>" data-wp-on--click="actions.toggleWishlist" aria-pressed="<?php echo $commerce_blocks_in_wishlist ? 'true' : 'false'; ?>" title="<?php echo esc_attr( $commerce_blocks_wishlist_label ); ?>">
+						<button type="button" class="cb-card__action cb-card__action--wishlist<?php echo $commerce_blocks_in_wishlist ? ' is-active' : ''; ?>" data-cb-module="wishlist" data-product-id="<?php echo esc_attr( (string) $commerce_blocks_product->get_id() ); ?>" aria-pressed="<?php echo $commerce_blocks_in_wishlist ? 'true' : 'false'; ?>" title="<?php echo esc_attr( $commerce_blocks_wishlist_label ); ?>">
 							<span class="screen-reader-text"><?php echo esc_html( $commerce_blocks_wishlist_label ); ?></span>
 							<span aria-hidden="true" class="dashicons dashicons-heart"></span>
 						</button>

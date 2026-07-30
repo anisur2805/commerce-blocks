@@ -38,7 +38,38 @@ class Settings {
 		if ( isset( $input['delete_data_on_uninstall'] ) ) {
 			$sanitized['delete_data_on_uninstall'] = (bool) $input['delete_data_on_uninstall'];
 		}
+		if ( isset( $input['wishlist_page_id'] ) ) {
+			$sanitized['wishlist_page_id'] = absint( $input['wishlist_page_id'] );
+		}
 		return $sanitized;
+	}
+
+	/**
+	 * Read one setting.
+	 *
+	 * @param string $key      Setting key.
+	 * @param mixed  $fallback Returned when the key was never saved.
+	 * @return mixed
+	 */
+	public function get( string $key, $fallback = null ) {
+		$settings = get_option( $this->option_key, array() );
+
+		return is_array( $settings ) && array_key_exists( $key, $settings ) ? $settings[ $key ] : $fallback;
+	}
+
+	/**
+	 * Write one setting, leaving the rest of the option untouched.
+	 *
+	 * @param string $key   Setting key.
+	 * @param mixed  $value Value to store.
+	 */
+	public function set( string $key, $value ): void {
+		$settings = get_option( $this->option_key, array() );
+		$settings = is_array( $settings ) ? $settings : array();
+
+		$settings[ $key ] = $value;
+
+		update_option( $this->option_key, $settings );
 	}
 
 	public function add_settings_page(): void {
@@ -62,6 +93,25 @@ class Settings {
 				do_settings_sections( 'commerce-blocks-settings' );
 				?>
 				<table class="form-table">
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Wishlist Page', 'commerce-blocks' ); ?></th>
+						<td>
+							<?php
+							wp_dropdown_pages(
+								array(
+									'name'              => esc_attr( $this->option_key . '[wishlist_page_id]' ),
+									'id'                => 'commerce-blocks-wishlist-page',
+									'selected'          => absint( $settings['wishlist_page_id'] ?? 0 ),
+									'show_option_none'  => esc_html__( '— No wishlist page —', 'commerce-blocks' ),
+									'option_none_value' => '0',
+								)
+							);
+							?>
+							<p class="description">
+								<?php esc_html_e( 'The page shoppers land on from the "Wishlist" link above a product grid. It should contain a Product Grid block with the Wishlist query type.', 'commerce-blocks' ); ?>
+							</p>
+						</td>
+					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Delete Data on Uninstall', 'commerce-blocks' ); ?></th>
 						<td>

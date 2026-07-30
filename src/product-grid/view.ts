@@ -704,13 +704,17 @@ async function wishlistToggleRequest( productId: number ): Promise< WishlistResp
  * rare. The server's `inWishlist` is still applied on success — it is the
  * authority, and it corrects the optimistic guess if the two ever disagree
  * (a stale card, or the same product toggled from another tab).
+ *
+ * @return The server's membership answer, or null when nothing was submitted or
+ *         the request failed. Callers use it to decide whether the card still
+ *         belongs where it is.
  */
-async function performWishlistToggle( button: HTMLElement ): Promise< void > {
+async function performWishlistToggle( button: HTMLElement ): Promise< boolean | null > {
 	const productId = parseInt( button.dataset.productId || '0', 10 );
 	// Ignore rather than queue: a second click on a pending heart means the user
 	// wants the state they can already see, which is what the request will land.
 	if ( ! productId || wishlistPending.has( button ) ) {
-		return;
+		return null;
 	}
 
 	const wasInWishlist = button.getAttribute( 'aria-pressed' ) === 'true';
@@ -728,13 +732,127 @@ async function performWishlistToggle( button: HTMLElement ): Promise< void > {
 		// reader; the visual change alone is silent.
 		state.announcement = i18n( result.inWishlist ? 'wishlistAdded' : 'wishlistRemoved' );
 		document.dispatchEvent( new CustomEvent( 'commerce-blocks:wishlist-updated', { bubbles: true, detail: { productId, inWishlist: result.inWishlist, count: result.count } } ) );
+
+		return result.inWishlist;
 	} catch {
 		setWishlistState( button, wasInWishlist );
 		state.announcement = i18n( 'wishlistFailed' );
+
+		return null;
 	} finally {
 		wishlistPending.delete( button );
 	}
 }
+
+/**
+ * Take an unsaved product off a grid that exists only to list saved products.
+ *
+ * The card is removed rather than the grid re-queried: no request, immediate
+ * feedback, and it behaves the same for a card that was hydrated and one that
+ * arrived through innerHTML. Pagination totals go stale until the next load,
+ * which is the trade every wishlist does — a card that stays put after you
+ * unsaved it reads as a failed click.
+ */
+function dropFromWishlistGrid( button: HTMLElement ): void {
+	const root = rootOf( button );
+	if ( root?.dataset.queryType !== 'wishlist' ) {
+		return;
+	}
+
+	button.closest( '[data-cb-list] > li' )?.remove();
+
+	if ( root.querySelector( '[data-cb-list] > li' ) ) {
+		return;
+	}
+
+	const grid = root.querySelector( '.cb-grid' );
+	if ( grid ) {
+		grid.innerHTML = `<div class="cb-empty-state" role="status"><p>${ i18n( 'empty' ) }</p></div>`;
+	}
+}
+
+async function handleWishlistClick( button: HTMLElement ): Promise< void > {
+	if ( ( await performWishlistToggle( button ) ) === false ) {
+		dropFromWishlistGrid( button );
+	}
+}
+
+/**
+ * Card controls are bound by delegation, not by directive.
+ *
+ * The Interactivity runtime binds `data-wp-on--*` once, at hydration, and ships
+ * no MutationObserver — wp-includes' interactivity module contains no reference
+ * to one. The card list is replaced wholesale with innerHTML on every filter,
+ * page change and view switch, so a directive-bound card button is inert from
+ * the first re-render onward. A listener on the document behaves identically
+ * before and after that swap.
+ *
+ * Events a directive already handled are skipped, so a theme template override
+ * still carrying `data-wp-on--click` fires once rather than twice.
+ */
+/**
+ * A flag on the event rather than a WeakSet keyed on it: the runtime hands an
+ * async action a Proxy around the event, not the event, so the two objects are
+ * never identity-equal. The Proxy defines no `set` trap, so writing through it
+ * lands on the native event this listener will see.
+ */
+const HANDLED_FLAG = '__cbDirectiveHandled';
+
+function markDirectiveHandled( event?: Event ): void {
+	if ( event ) {
+		( event as unknown as Record< string, boolean > )[ HANDLED_FLAG ] = true;
+	}
+}
+
+const CARD_CONTROLS = '.cb-add-to-cart, .cb-card__action--quick-view, .cb-card__action--wishlist';
+
+document.addEventListener( 'click', ( event ) => {
+	if ( ( event as unknown as Record< string, boolean > )[ HANDLED_FLAG ] ) {
+		return;
+	}
+
+	const control = ( event.target as HTMLElement | null )?.closest< HTMLElement >( CARD_CONTROLS );
+
+	// The Quick View panel binds its own controls when it injects them, and its
+	// add button carries the same class as the card's.
+	if ( ! control || ! control.closest( '.cb-product-grid' ) || control.closest( '.cb-quick-view' ) ) {
+		return;
+	}
+
+	// Without AJAX support the add-to-cart is a plain link to the product page.
+	if ( control.tagName === 'A' ) {
+		return;
+	}
+
+	if ( control.classList.contains( 'cb-card__action--wishlist' ) ) {
+		void handleWishlistClick( control );
+		return;
+	}
+
+	if ( control.classList.contains( 'cb-card__action--quick-view' ) ) {
+		void performQuickViewOpen( control );
+		return;
+	}
+
+	void performAddToCart( control as HTMLButtonElement );
+} );
+
+/**
+ * Keep every "Wishlist (n)" link on the page in step with the list.
+ *
+ * Document-level and count-only, so it works for links belonging to a different
+ * block than the heart that was clicked, and for links in markup this script
+ * does not own.
+ */
+document.addEventListener( 'commerce-blocks:wishlist-updated', ( event ) => {
+	const count = ( event as CustomEvent< { count: number } > ).detail?.count;
+	if ( typeof count !== 'number' ) {
+		return;
+	}
+	document.querySelectorAll< HTMLElement >( '[data-cb-wishlist-count]' ).forEach( ( el ) => {
+		el.textContent = count.toLocaleString();
+	} );
+} );
 
 /**
  * `isGridView` / `isAtEnd` are read by directives but are not part of the
@@ -846,6 +964,73 @@ function bindQuickViewPanel( root: HTMLElement, body: HTMLElement ): void {
 	body.querySelectorAll< HTMLElement >( '[data-cb-qv-thumb]' ).forEach( ( thumb ) => {
 		thumb.addEventListener( 'click', () => selectQuickViewThumb( body, thumb ), { signal } );
 	} );
+}
+
+/**
+ * Open the Quick View dialog for a card button and load its panel.
+ *
+ * A free function rather than an inline action, because the same work has to be
+ * reachable from the delegated listener that serves cards injected after
+ * hydration.
+ */
+async function performQuickViewOpen( button: HTMLElement ): Promise< void > {
+	const productId = parseInt( button.dataset.productId || '0', 10 );
+	const root = rootOf( button );
+	if ( ! root || ! productId ) return;
+
+	const { panel, dialog, body } = quickViewEls( root );
+	if ( ! panel || ! dialog || ! body ) return;
+
+	const runtime = runtimeFor( root );
+	runtime.quickViewAbort?.abort();
+	const controller = new AbortController();
+	runtime.quickViewAbort = controller;
+	runtime.quickViewOpener = button;
+
+	panel.hidden = false;
+	root.classList.add( 'cb-quick-view-open' );
+	// Stop the page behind the dialog scrolling under the pointer.
+	document.body.classList.add( 'cb-quick-view-lock' );
+	body.innerHTML = `<p class="cb-quick-view__loading">${ i18n( 'loading' ) }</p>`;
+	dialog.focus();
+
+	const keydown = ( event: KeyboardEvent ) => {
+		if ( event.key === 'Escape' ) {
+			event.preventDefault();
+			closeQuickViewPanel( root );
+			return;
+		}
+		trapFocus( dialog, event );
+	};
+	runtime.quickViewKeydown = keydown;
+	document.addEventListener( 'keydown', keydown );
+
+	try {
+		const response = await fetch(
+			`${ endpoints.rest }/${ productId }/quick-view`,
+			{ signal: controller.signal, headers: { Accept: 'application/json' } }
+		);
+		if ( ! response.ok ) {
+			throw new Error( `HTTP ${ response.status }` );
+		}
+		const data = ( await response.json() ) as { html?: string };
+		if ( controller.signal.aborted ) return;
+
+		// First-party markup: rendered by our own REST endpoint through the
+		// same escaped WooCommerce templates the grid uses.
+		body.innerHTML = data.html || '';
+		bindQuickViewPanel( root, body );
+		state.announcement = i18n( 'quickViewOpened' );
+
+		// Focus the first control in the freshly injected panel so keyboard
+		// users land somewhere useful rather than on the bare dialog.
+		const target = body.querySelector< HTMLElement >( FOCUSABLE );
+		( target || dialog ).focus();
+	} catch ( error ) {
+		if ( ( error as Error )?.name === 'AbortError' ) return;
+		body.innerHTML = `<p class="cb-quick-view__error" role="alert">${ i18n( 'quickViewError' ) }</p>`;
+		state.announcement = i18n( 'quickViewError' );
+	}
 }
 
 function closeQuickViewPanel( root: HTMLElement ): void {
@@ -978,66 +1163,10 @@ const productGridStore = store( 'commerce-blocks', {
 			void refreshGrid( ctx, root, ctx.page, false, 'grid' );
 		},
 
-		async openQuickView() {
+		async openQuickView( event?: Event ) {
+			markDirectiveHandled( event );
 			const { ref } = getElement();
-			const button = ref as HTMLButtonElement;
-			const productId = parseInt( button.dataset.productId || '0', 10 );
-			const root = rootOf( button );
-			if ( ! root || ! productId ) return;
-
-			const { panel, dialog, body } = quickViewEls( root );
-			if ( ! panel || ! dialog || ! body ) return;
-
-			const runtime = runtimeFor( root );
-			runtime.quickViewAbort?.abort();
-			const controller = new AbortController();
-			runtime.quickViewAbort = controller;
-			runtime.quickViewOpener = button;
-
-			panel.hidden = false;
-			root.classList.add( 'cb-quick-view-open' );
-			// Stop the page behind the dialog scrolling under the pointer.
-			document.body.classList.add( 'cb-quick-view-lock' );
-			body.innerHTML = `<p class="cb-quick-view__loading">${ i18n( 'loading' ) }</p>`;
-			dialog.focus();
-
-			const keydown = ( event: KeyboardEvent ) => {
-				if ( event.key === 'Escape' ) {
-					event.preventDefault();
-					closeQuickViewPanel( root );
-					return;
-				}
-				trapFocus( dialog, event );
-			};
-			runtime.quickViewKeydown = keydown;
-			document.addEventListener( 'keydown', keydown );
-
-			try {
-				const response = await fetch(
-					`${ endpoints.rest }/${ productId }/quick-view`,
-					{ signal: controller.signal, headers: { Accept: 'application/json' } }
-				);
-				if ( ! response.ok ) {
-					throw new Error( `HTTP ${ response.status }` );
-				}
-				const data = ( await response.json() ) as { html?: string };
-				if ( controller.signal.aborted ) return;
-
-				// First-party markup: rendered by our own REST endpoint through the
-				// same escaped WooCommerce templates the grid uses.
-				body.innerHTML = data.html || '';
-				bindQuickViewPanel( root, body );
-				state.announcement = i18n( 'quickViewOpened' );
-
-				// Focus the first control in the freshly injected panel so keyboard
-				// users land somewhere useful rather than on the bare dialog.
-				const target = body.querySelector< HTMLElement >( FOCUSABLE );
-				( target || dialog ).focus();
-			} catch ( error ) {
-				if ( ( error as Error )?.name === 'AbortError' ) return;
-				body.innerHTML = `<p class="cb-quick-view__error" role="alert">${ i18n( 'quickViewError' ) }</p>`;
-				state.announcement = i18n( 'quickViewError' );
-			}
+			await performQuickViewOpen( ref as HTMLElement );
 		},
 
 		closeQuickView() {
@@ -1047,14 +1176,18 @@ const productGridStore = store( 'commerce-blocks', {
 			closeQuickViewPanel( root );
 		},
 
-		async addToCart() {
+		// These three stay registered for theme template overrides that still
+		// carry the directive; our own templates delegate instead.
+		async addToCart( event?: Event ) {
+			markDirectiveHandled( event );
 			const { ref } = getElement();
 			await performAddToCart( ref as HTMLButtonElement );
 		},
 
-		async toggleWishlist() {
+		async toggleWishlist( event?: Event ) {
+			markDirectiveHandled( event );
 			const { ref } = getElement();
-			await performWishlistToggle( ref as HTMLElement );
+			await handleWishlistClick( ref as HTMLElement );
 		},
 	},
 	callbacks: {

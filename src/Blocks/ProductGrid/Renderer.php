@@ -3,6 +3,8 @@
 namespace CommerceBlocks\Blocks\ProductGrid;
 
 use CommerceBlocks\Assets\Assets;
+use CommerceBlocks\Modules\Wishlist\Wishlist;
+use CommerceBlocks\Modules\Wishlist\WishlistStore;
 use CommerceBlocks\Query\ProductQuery;
 use CommerceBlocks\Support\StyleBuilder;
 use CommerceBlocks\Support\Templates;
@@ -76,6 +78,18 @@ class Renderer {
 
 		Assets::maybe_enqueue_icons( $attributes['display'] );
 
+		// The hearts, the wishlist count and the recently-viewed list are all
+		// per-visitor and rendered into the page itself. Full-page caches key on
+		// the URL alone, so without this signal one shopper's saved products get
+		// served to the next. DONOTCACHEPAGE is the flag WP Super Cache, W3 Total
+		// Cache and Batcache all honour.
+		$per_visitor = ! empty( $attributes['display']['wishlist'] )
+			|| in_array( $attributes['queryType'], array( 'wishlist', 'recently_viewed' ), true );
+
+		if ( $per_visitor && ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+
 		$query = ProductQuery::build( $attributes );
 
 		$layout         = $attributes['layout'];
@@ -112,12 +126,11 @@ class Renderer {
 		$output .= " data-wp-context='" . esc_attr( wp_json_encode( $context ) ) . "'";
 		$output .= ' data-current-page="' . esc_attr( (string) $current_page ) . '"';
 		$output .= ' data-max-pages="' . esc_attr( (string) $max_pages ) . '"';
+		$output .= ' data-query-type="' . esc_attr( $attributes['queryType'] ) . '"';
 		$output .= '>';
 
-		// View switcher.
-		if ( $attributes['enableViewSwitcher'] ) {
-			$output .= self::render_view_switcher( $layout );
-		}
+		// Toolbar cluster: wishlist link + view switcher.
+		$output .= self::render_toolbar_end( $attributes, $layout );
 
 		// Filters bar.
 		$output .= self::render_filters_bar();
@@ -458,6 +471,62 @@ class Renderer {
 				),
 			)
 		);
+	}
+
+	/**
+	 * The toolbar's trailing control cluster.
+	 *
+	 * The wishlist link and the view switcher share one cell so they read as a
+	 * single control band rather than two independently placed widgets. Emits
+	 * nothing when neither is present, so the grid keeps its own top edge.
+	 *
+	 * @param array  $attributes Normalized attributes.
+	 * @param string $layout     Current layout.
+	 */
+	private static function render_toolbar_end( array $attributes, string $layout ): string {
+		$wishlist = self::render_wishlist_link( $attributes );
+		$switcher = $attributes['enableViewSwitcher'] ? self::render_view_switcher( $layout ) : '';
+
+		if ( '' === $wishlist && '' === $switcher ) {
+			return '';
+		}
+
+		return '<div class="cb-toolbar-end">' . $wishlist . $switcher . '</div>';
+	}
+
+	/**
+	 * "Wishlist (n)" link to the configured wishlist page.
+	 *
+	 * Saving a product is worthless if there is nowhere to go and look at what
+	 * was saved. Hidden on the wishlist page itself — a link to the page you are
+	 * already on is noise — and when no page is configured, since the alternative
+	 * is sending shoppers to a 404.
+	 *
+	 * The count is server-rendered so it is correct on first paint; view.ts keeps
+	 * it in step with later toggles.
+	 *
+	 * @param array $attributes Normalized attributes.
+	 */
+	private static function render_wishlist_link( array $attributes ): string {
+		if ( empty( $attributes['display']['wishlist'] ) || 'wishlist' === $attributes['queryType'] ) {
+			return '';
+		}
+
+		$url = Wishlist::page_url();
+
+		if ( '' === $url ) {
+			return '';
+		}
+
+		$count = WishlistStore::count();
+
+		$output  = '<a class="cb-wishlist-link" href="' . esc_url( $url ) . '" data-cb-wishlist-link>';
+		$output .= '<span aria-hidden="true" class="dashicons dashicons-heart"></span>';
+		$output .= '<span class="cb-wishlist-link__label">' . esc_html__( 'Wishlist', 'commerce-blocks' ) . '</span>';
+		$output .= '<span class="cb-wishlist-link__count" data-cb-wishlist-count>' . esc_html( number_format_i18n( $count ) ) . '</span>';
+		$output .= '</a>';
+
+		return $output;
 	}
 
 	/**

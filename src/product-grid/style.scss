@@ -513,6 +513,12 @@
 	display: flex;
 	align-items: center;
 	gap: var(--cb-space-xs);
+	// The row holds an add-to-cart plus up to three fixed-width chips. In a
+	// narrow column — or under Minimal, where the add-to-cart is unshrinkable
+	// text rather than a flexible button — that total exceeds the card width.
+	// Wrapping keeps every control reachable; overflowing pushes them out of
+	// the card and, in the last column, off the block.
+	flex-wrap: wrap;
 	// `auto` aligns buttons across a row of unequal cards; the padding is the
 	// deliberate gap between the text group and the action.
 	margin-top: auto;
@@ -526,6 +532,10 @@
 	justify-content: center;
 	gap: 6px;
 	flex: 1 1 auto;
+	// Flex items floor at their content width unless told otherwise, so a long
+	// button label ("Read more", "Select options") would refuse to shrink and
+	// push the action chips out of the card.
+	min-width: 0;
 	min-height: var(--cb-control-height);
 	padding: 0 18px;
 	background: var(--cb-button-bg);
@@ -544,6 +554,14 @@
 		color var(--cb-duration-base) var(--cb-ease-standard),
 		transform var(--cb-duration-fast) var(--cb-ease-out),
 		box-shadow var(--cb-duration-base) var(--cb-ease-standard);
+
+	// Truncate rather than wrap to two lines: the row's height is what aligns
+	// the buttons across a grid of unequal cards.
+	.cb-add-to-cart__label {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 
 	&:hover,
 	&:focus {
@@ -704,6 +722,20 @@
 	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7.5-4.6-10-9.3C.5 8.3 2.4 5 5.7 5c2 0 3.4 1 4.3 2.4C10.9 6 12.3 5 14.3 5c3.3 0 5.2 3.3 3.7 6.7C19.5 16.4 12 21 12 21z'/%3E%3C/svg%3E");
 }
 
+// Outline until saved, filled once saved — the convention every shopper
+// already knows from every other store. A tinted chip alone was the only
+// difference before, and at chip size it reads as "slightly different button"
+// rather than "this one is saved". The glyph carries the state; the chip tint
+// below reinforces it.
+//
+// Scoped to the wishlist chip so the same heart used decoratively elsewhere
+// (the toolbar link) keeps its filled form, and written as a single path with
+// a reversed inner subpath so it works as a mask, where a stroke would not.
+.cb-card__action--wishlist:not(.is-active) .dashicons-heart {
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35zm0-2.7l.1-.1C16.86 14.24 20 11.39 20 8.5 20 6.5 18.5 5 16.5 5c-1.54 0-3.04.99-3.57 2.36h-1.87C10.54 5.99 9.04 5 7.5 5 5.5 5 4 6.5 4 8.5c0 2.89 3.14 5.74 7.9 10.05l.1.1z'/%3E%3C/svg%3E");
+	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35zm0-2.7l.1-.1C16.86 14.24 20 11.39 20 8.5 20 6.5 18.5 5 16.5 5c-1.54 0-3.04.99-3.57 2.36h-1.87C10.54 5.99 9.04 5 7.5 5 5.5 5 4 6.5 4 8.5c0 2.89 3.14 5.74 7.9 10.05l.1.1z'/%3E%3C/svg%3E");
+}
+
 // Confirmation for a control whose only output is its own state — the colour
 // change alone is easy to miss on a click you were not watching. Scoped to the
 // glyph so the chip's own box never moves and the row cannot reflow, and placed
@@ -749,11 +781,70 @@
 // alone — the previous filled, bordered panel competed with the product
 // cards for attention and was the heaviest object on the page.
 
-.cb-view-switcher {
+// Wishlist link and view switcher share one cell so they read as a single
+// control band. The cell, not its contents, owns the placement — either child
+// can be absent and the other still lands in the right place.
+.cb-toolbar-end {
 	grid-column: 2;
 	grid-row: 1;
 	align-self: end;
 	justify-self: end;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--cb-space-sm);
+}
+
+.cb-wishlist-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: var(--cb-control-height);
+	padding: 0 14px;
+	border: 1px solid var(--cb-hairline-color);
+	border-radius: calc(var(--cb-button-radius) + 4px);
+	color: var(--cb-title-color);
+	font-size: 0.875rem;
+	font-weight: 500;
+	line-height: 1;
+	text-decoration: none;
+	transition:
+		background-color var(--cb-duration-fast) var(--cb-ease-standard),
+		border-color var(--cb-duration-fast) var(--cb-ease-standard);
+
+	&:hover,
+	&:focus {
+		background: var(--cb-subtle-bg);
+		border-color: color-mix(in srgb, var(--cb-title-color) 24%, transparent);
+		color: var(--cb-title-color);
+		text-decoration: none;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--cb-focus-color);
+		outline-offset: 2px;
+	}
+
+	.dashicons-heart {
+		width: 18px;
+		height: 18px;
+		color: var(--cb-badge-bg);
+	}
+}
+
+// Reads as a count, not as a second word in the label.
+.cb-wishlist-link__count {
+	min-width: 20px;
+	padding: 0 5px;
+	background: var(--cb-subtle-bg);
+	border-radius: 10px;
+	color: var(--cb-muted-color);
+	font-size: 0.75rem;
+	font-variant-numeric: tabular-nums;
+	line-height: 18px;
+	text-align: center;
+}
+
+.cb-view-switcher {
 	display: inline-flex;
 	gap: 2px;
 	padding: 3px;
@@ -949,7 +1040,7 @@
 		row-gap: var(--cb-space-lg);
 	}
 
-	.cb-view-switcher {
+	.cb-toolbar-end {
 		grid-column: 1;
 		grid-row: auto;
 		justify-self: start;
@@ -1418,7 +1509,9 @@
 }
 
 .cb-preset-minimal .cb-add-to-cart {
-	flex: 0 0 auto;
+	// Shrinkable, unlike the base button: Minimal renders it as inline text with
+	// no box of its own, so it is the one thing in the row that can give way.
+	flex: 0 1 auto;
 	min-height: 0;
 	padding: 0;
 	background: transparent;
