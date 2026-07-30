@@ -2027,3 +2027,287 @@
 		animation: none;
 	}
 }
+
+// ---------------------------------------------------------------------------
+// Compare
+// ---------------------------------------------------------------------------
+
+// The chip's saved state mirrors the wishlist's, minus the colour: comparison
+// is a neutral act, so it borrows the title colour rather than the sale accent.
+.cb-card__action--compare.is-active {
+	background: color-mix(in srgb, var(--cb-title-color) 10%, var(--cb-surface-color));
+	border-color: color-mix(in srgb, var(--cb-title-color) 35%, transparent);
+	color: var(--cb-title-color);
+}
+
+.cb-card__action--compare.is-active:hover {
+	background: color-mix(in srgb, var(--cb-title-color) 16%, var(--cb-surface-color));
+	border-color: color-mix(in srgb, var(--cb-title-color) 55%, transparent);
+}
+
+.cb-preset-overlay .cb-card__action--compare.is-active,
+.cb-preset-overlay .cb-card__action--compare.is-active:hover {
+	background: #fff;
+	border-color: #fff;
+	color: #18181b;
+}
+
+// The bar is a page-level object, not a block one — it reports the visitor's
+// comparison, which the grid it happens to sit in does not own.
+.cb-compare__bar {
+	position: fixed;
+	inset-inline: 0;
+	bottom: 0;
+	z-index: 90;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--cb-space-md);
+	padding: var(--cb-space-sm) var(--cb-space-md);
+	background: var(--cb-surface-color);
+	border-top: 1px solid var(--cb-hairline-color);
+	box-shadow: 0 -8px 24px -16px rgba(9, 9, 11, 0.4);
+	font-size: 0.9375rem;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.cb-compare__status {
+	margin: 0;
+	color: var(--cb-muted-color);
+}
+
+.cb-compare__count {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--cb-title-color);
+}
+
+.cb-compare__open,
+.cb-compare__clear {
+	height: var(--cb-control-height);
+	padding: 0 18px;
+	border-radius: var(--cb-button-radius);
+	font-family: inherit;
+	font-size: 0.875rem;
+	font-weight: 600;
+	cursor: pointer;
+
+	&:focus-visible {
+		outline: 2px solid var(--cb-focus-color);
+		outline-offset: 2px;
+	}
+}
+
+.cb-compare__open {
+	background: var(--cb-button-bg);
+	color: var(--cb-button-color);
+	border: none;
+
+	&:hover {
+		background: var(--cb-button-hover-bg);
+	}
+}
+
+.cb-compare__clear {
+	background: transparent;
+	border: 1px solid var(--cb-hairline-color);
+	color: var(--cb-muted-color);
+
+	&:hover {
+		color: var(--cb-title-color);
+		border-color: color-mix(in srgb, var(--cb-title-color) 30%, transparent);
+	}
+}
+
+.cb-compare__panel {
+	position: fixed;
+	inset: 0;
+	z-index: 100;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.cb-compare__backdrop {
+	position: absolute;
+	inset: 0;
+	background: rgba(9, 9, 11, 0.55);
+	animation: cb-quick-view-fade var(--cb-duration-base) var(--cb-ease-out);
+}
+
+// A bottom sheet rather than a centred modal: the table is wide and short, and
+// anchoring it to the edge the compare bar lives on keeps the two connected.
+.cb-compare__dialog {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	width: min(1200px, 100%);
+	max-height: 85vh;
+	background: var(--cb-surface-color);
+	border-radius: var(--cb-card-radius) var(--cb-card-radius) 0 0;
+	box-shadow: var(--cb-elevation-raised);
+	animation: cb-quick-view-rise var(--cb-duration-base) var(--cb-ease-out);
+
+	&:focus {
+		outline: none;
+	}
+}
+
+.cb-compare__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--cb-space-md);
+	padding: var(--cb-space-md) var(--cb-space-lg);
+	border-bottom: 1px solid var(--cb-hairline-color);
+}
+
+.cb-compare__title {
+	margin: 0;
+	font-size: 1.125rem;
+	font-weight: 600;
+	color: var(--cb-title-color);
+}
+
+.cb-compare__close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	background: transparent;
+	border: none;
+	border-radius: 50%;
+	color: var(--cb-muted-color);
+	font-size: 1.5rem;
+	line-height: 1;
+	cursor: pointer;
+
+	&:hover {
+		background: var(--cb-subtle-bg);
+		color: var(--cb-title-color);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--cb-focus-color);
+		outline-offset: 2px;
+	}
+}
+
+.cb-compare__body {
+	overflow: auto;
+	padding: var(--cb-space-lg);
+}
+
+// Four columns of product will exceed a phone. The table scrolls inside its own
+// container so the page itself never does.
+.cb-compare__scroll {
+	overflow-x: auto;
+}
+
+.cb-compare__table {
+	width: 100%;
+	border-collapse: collapse;
+	text-align: start;
+
+	th,
+	td {
+		padding: var(--cb-space-sm) var(--cb-space-md);
+		border-bottom: 1px solid var(--cb-hairline-color);
+		vertical-align: top;
+	}
+
+	tbody th {
+		width: 160px;
+		color: var(--cb-muted-color);
+		font-size: 0.8125rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		white-space: nowrap;
+	}
+
+	td {
+		min-width: 180px;
+		color: var(--cb-price-color);
+	}
+}
+
+.cb-compare__product {
+	position: relative;
+	min-width: 180px;
+}
+
+.cb-compare__link {
+	display: block;
+	color: var(--cb-title-color);
+	text-decoration: none;
+
+	img {
+		display: block;
+		width: 100%;
+		height: auto;
+		max-width: 140px;
+		margin-bottom: var(--cb-space-xs);
+		border-radius: var(--cb-image-radius);
+	}
+
+	&:hover .cb-compare__name {
+		color: var(--cb-title-hover-color);
+	}
+}
+
+.cb-compare__name {
+	display: block;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	line-height: 1.35;
+}
+
+.cb-compare__remove {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-end: var(--cb-space-xs);
+	width: 26px;
+	height: 26px;
+	background: var(--cb-surface-color);
+	border: 1px solid var(--cb-hairline-color);
+	border-radius: 50%;
+	color: var(--cb-muted-color);
+	font-size: 1rem;
+	line-height: 1;
+	cursor: pointer;
+
+	&:hover {
+		color: var(--cb-title-color);
+		border-color: color-mix(in srgb, var(--cb-title-color) 35%, transparent);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--cb-focus-color);
+		outline-offset: 2px;
+	}
+}
+
+.cb-compare__empty,
+.cb-compare__loading,
+.cb-compare__error {
+	padding: var(--cb-space-xl) 0;
+	color: var(--cb-muted-color);
+	text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+	.cb-compare__backdrop,
+	.cb-compare__dialog {
+		animation: none;
+	}
+}

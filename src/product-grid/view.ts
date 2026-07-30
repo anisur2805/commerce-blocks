@@ -42,6 +42,13 @@ interface CbI18n {
 	wishlistAdded: string;
 	wishlistRemoved: string;
 	wishlistFailed: string;
+	compareAdd: string;
+	compareRemove: string;
+	compareAdded: string;
+	compareRemoved: string;
+	compareCleared: string;
+	compareOpened: string;
+	compareFailed: string;
 }
 
 interface CbData {
@@ -91,6 +98,7 @@ const endpoints = {
 	storeApi: window.commerceBlocksData?.storeApiUrl || '/wp-json/wc/store/v1',
 	storeApiNonce: window.commerceBlocksData?.storeApiNonce || '',
 	wishlist: `/wp-json/${ window.commerceBlocksData?.restNamespace || 'commerce-blocks/v1' }/wishlist`,
+	compare: `/wp-json/${ window.commerceBlocksData?.restNamespace || 'commerce-blocks/v1' }/compare`,
 	/** Cookie-auth nonce for our own routes — distinct from the Store API's. */
 	wpNonce: window.commerceBlocksData?.wpNonce || '',
 };
@@ -777,6 +785,251 @@ async function handleWishlistClick( button: HTMLElement ): Promise< void > {
 	}
 }
 
+/* -------------------------------------------------------------------------
+ * Compare
+ * ---------------------------------------------------------------------- */
+
+interface CompareResponse {
+	items: number[];
+	count: number;
+	max: number;
+	html: string;
+	id?: number;
+	inCompare?: boolean;
+	/** Present on a WP_Error body. */
+	code?: string;
+	message?: string;
+}
+
+let comparePending = false;
+/** Element focus returns to when the comparison drawer closes. */
+let compareOpener: HTMLElement | null = null;
+let compareKeydown: ( ( event: KeyboardEvent ) => void ) | null = null;
+
+function compareEls() {
+	return {
+		root: document.querySelector< HTMLElement >( '[data-cb-compare]' ),
+		bar: document.querySelector< HTMLElement >( '[data-cb-compare-bar]' ),
+		panel: document.querySelector< HTMLElement >( '[data-cb-compare-panel]' ),
+		dialog: document.querySelector< HTMLElement >( '.cb-compare__dialog' ),
+		body: document.querySelector< HTMLElement >( '[data-cb-compare-body]' ),
+	};
+}
+
+/**
+ * Paint every compare control on the page from one answer.
+ *
+ * The same product can appear in more than one grid, and the drawer's own remove
+ * buttons change cards that are nowhere near them, so the whole page is
+ * reconciled rather than the button that was clicked.
+ */
+function applyCompareState( result: CompareResponse ): void {
+	const { bar, body } = compareEls();
+	const items = new Set( result.items );
+
+	document
+		.querySelectorAll< HTMLElement >( '[data-cb-module="compare"]' )
+		.forEach( ( button ) => {
+			const id = parseInt( button.dataset.productId || '0', 10 );
+			const inCompare = items.has( id );
+			const label = i18n( inCompare ? 'compareRemove' : 'compareAdd' );
+			button.classList.toggle( 'is-active', inCompare );
+			button.setAttribute( 'aria-pressed', inCompare ? 'true' : 'false' );
+			if ( label ) {
+				button.title = label;
+				const srText = button.querySelector( '.screen-reader-text' );
+				if ( srText ) {
+					srText.textContent = label;
+				}
+			}
+		} );
+
+	document.querySelectorAll< HTMLElement >( '[data-cb-compare-count]' ).forEach( ( el ) => {
+		el.textContent = result.count.toLocaleString();
+	} );
+
+	if ( bar ) {
+		bar.hidden = result.count === 0;
+	}
+
+	// Only while the drawer is open: replacing the table under a closed drawer
+	// would throw away markup nobody is looking at, and the next open refetches.
+	if ( body && ! compareEls().panel?.hidden ) {
+		// First-party markup, rendered by our own REST endpoint from the same
+		// escaped templates the grid uses.
+		body.innerHTML = result.html;
+	}
+
+	if ( result.count === 0 ) {
+		closeComparePanel();
+	}
+
+	document.dispatchEvent(
+		new CustomEvent( 'commerce-blocks:compare-updated', {
+			bubbles: true,
+			detail: { items: result.items, count: result.count },
+		} )
+	);
+}
+
+/**
+ * @param body Request body, or null for a plain read.
+ */
+async function compareRequest( body: Record< string, unknown > | null ): Promise< CompareResponse > {
+	const response = await fetch( endpoints.compare, {
+		method: body ? 'POST' : 'GET',
+		headers: body
+			? { 'Content-Type': 'application/json', 'X-WP-Nonce': endpoints.wpNonce }
+			: { Accept: 'application/json' },
+		credentials: 'same-origin',
+		body: body ? JSON.stringify( body ) : undefined,
+	} );
+
+	const data = ( await response.json() ) as CompareResponse;
+
+	if ( ! response.ok ) {
+		// The server owns this message — "you can compare up to 4 products" is
+		// already translated there, and duplicating it here would let the two
+		// drift apart from the limit that actually applies.
+		throw new Error( data?.message || `HTTP ${ response.status }` );
+	}
+
+	return data;
+}
+
+/**
+ * @param body      Request body.
+ * @param announce  Live-region message on success. The server's message is used
+ *                  on failure, since it explains what went wrong.
+ */
+async function runCompareRequest(
+	body: Record< string, unknown >,
+	announce: keyof CbI18n
+): Promise< void > {
+	if ( comparePending ) {
+		return;
+	}
+	comparePending = true;
+
+	try {
+		applyCompareState( await compareRequest( body ) );
+		state.announcement = i18n( announce );
+	} catch ( error ) {
+		state.announcement = ( error as Error ).message || i18n( 'compareFailed' );
+	} finally {
+		comparePending = false;
+	}
+}
+
+async function toggleCompare( button: HTMLElement ): Promise< void > {
+	const productId = parseInt( button.dataset.productId || '0', 10 );
+	if ( ! productId ) {
+		return;
+	}
+
+	// Not painted optimistically, unlike the heart: an add can legitimately be
+	// refused when the list is full, and a control that fills and then empties
+	// again reads as a bug rather than as a limit.
+	const wasInCompare = button.getAttribute( 'aria-pressed' ) === 'true';
+
+	await runCompareRequest(
+		{ id: productId, action: 'toggle' },
+		wasInCompare ? 'compareRemoved' : 'compareAdded'
+	);
+}
+
+async function openComparePanel( opener: HTMLElement ): Promise< void > {
+	const { panel, dialog, body } = compareEls();
+	if ( ! panel || ! dialog || ! body ) {
+		return;
+	}
+
+	compareOpener = opener;
+	panel.hidden = false;
+	document.body.classList.add( 'cb-quick-view-lock' );
+	body.innerHTML = `<p class="cb-compare__loading">${ i18n( 'loading' ) }</p>`;
+	dialog.focus();
+
+	compareKeydown = ( event: KeyboardEvent ) => {
+		if ( event.key === 'Escape' ) {
+			event.preventDefault();
+			closeComparePanel();
+			return;
+		}
+		trapFocus( dialog, event );
+	};
+	document.addEventListener( 'keydown', compareKeydown );
+
+	try {
+		const result = await compareRequest( null );
+		body.innerHTML = result.html;
+		applyCompareState( result );
+		state.announcement = i18n( 'compareOpened' );
+	} catch {
+		body.innerHTML = `<p class="cb-compare__error" role="alert">${ i18n( 'compareFailed' ) }</p>`;
+	}
+}
+
+function closeComparePanel(): void {
+	const { panel, body } = compareEls();
+	if ( ! panel || panel.hidden ) {
+		return;
+	}
+
+	panel.hidden = true;
+	document.body.classList.remove( 'cb-quick-view-lock' );
+	if ( body ) {
+		body.innerHTML = '';
+	}
+
+	if ( compareKeydown ) {
+		document.removeEventListener( 'keydown', compareKeydown );
+		compareKeydown = null;
+	}
+
+	// Return focus to the control that opened the dialog, per WAI-ARIA.
+	compareOpener?.focus();
+	compareOpener = null;
+}
+
+/**
+ * The bar, the drawer and the drawer's own controls, all delegated.
+ *
+ * None of this markup is hydrated: the bar is outside any card but the table
+ * inside the drawer is injected, so its remove buttons would be inert if they
+ * were bound any other way.
+ */
+document.addEventListener( 'click', ( event ) => {
+	const target = event.target as HTMLElement | null;
+	if ( ! target ) {
+		return;
+	}
+
+	const remove = target.closest< HTMLElement >( '[data-cb-compare-remove]' );
+	if ( remove ) {
+		void runCompareRequest(
+			{ id: parseInt( remove.dataset.cbCompareRemove || '0', 10 ), action: 'remove' },
+			'compareRemoved'
+		);
+		return;
+	}
+
+	if ( target.closest( '[data-cb-compare-clear]' ) ) {
+		void runCompareRequest( { action: 'clear' }, 'compareCleared' );
+		return;
+	}
+
+	if ( target.closest( '[data-cb-compare-close]' ) ) {
+		closeComparePanel();
+		return;
+	}
+
+	const open = target.closest< HTMLElement >( '[data-cb-compare-open]' );
+	if ( open ) {
+		void openComparePanel( open );
+	}
+} );
+
 /**
  * Card controls are bound by delegation, not by directive.
  *
@@ -804,7 +1057,8 @@ function markDirectiveHandled( event?: Event ): void {
 	}
 }
 
-const CARD_CONTROLS = '.cb-add-to-cart, .cb-card__action--quick-view, .cb-card__action--wishlist';
+const CARD_CONTROLS =
+	'.cb-add-to-cart, .cb-card__action--quick-view, .cb-card__action--wishlist, .cb-card__action--compare';
 
 document.addEventListener( 'click', ( event ) => {
 	if ( ( event as unknown as Record< string, boolean > )[ HANDLED_FLAG ] ) {
@@ -826,6 +1080,11 @@ document.addEventListener( 'click', ( event ) => {
 
 	if ( control.classList.contains( 'cb-card__action--wishlist' ) ) {
 		void handleWishlistClick( control );
+		return;
+	}
+
+	if ( control.classList.contains( 'cb-card__action--compare' ) ) {
+		void toggleCompare( control );
 		return;
 	}
 

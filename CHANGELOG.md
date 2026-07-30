@@ -3,6 +3,24 @@
 All notable changes to Commerce Blocks are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-07-30
+
+### Added
+- Compare. The third chip on every card was an `aria-disabled` stub; it now works. Pick up to four products and see them side by side in a bottom-sheet table: price, rating, availability, SKU, and every attribute any of the selected products has.
+- Attribute rows are the **union** of the products' attributes, with an em dash where a product does not have one. Without the union the columns would silently describe different things, which is the one thing a comparison table must never do.
+- A compare bar, fixed to the bottom of the viewport, showing the count with **Compare** and **Clear**. It is rendered at most once per page even when several grids are present, because the list it reports is the visitor's, not any one grid's.
+- REST endpoints `GET`/`POST /commerce-blocks/v1/compare`, with `add`, `remove`, `toggle` and `clear`. Every response carries the rendered table, so the drawer is one request behind a click rather than two. Writes require the `wp_rest` nonce and are validated against the catalogue's own visibility rules.
+- `commerce-blocks/compare_updated` action, `commerce-blocks/compare_rows` filter, and a theme-overridable `compare-table.php`.
+- `commerce-blocks:compare-updated` DOM event (`{ items, count }`).
+
+### Changed
+- Wishlist and compare storage now share one class, `Support\ProductListStore`. `WishlistStore`'s public API and behaviour are unchanged.
+- Adding a fifth product to a full comparison returns `409` with the server's own message rather than silently evicting the first one. A wishlist is accumulated, so evicting the oldest is right there; a comparison is a set assembled on purpose, and which product to drop is the shopper's call.
+- The compare chip is not painted optimistically, unlike the wishlist heart: an add can legitimately be refused, and a control that fills and then empties again reads as a bug rather than as a limit.
+
+### Fixed
+- The Quick View and Compare display toggles in the editor were still labelled "(placeholder)", and Quick View still carried "behavior ships in a future release". Both have shipped.
+
 ## [1.3.0] - 2026-07-30
 
 ### Added

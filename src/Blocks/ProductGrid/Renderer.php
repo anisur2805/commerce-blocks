@@ -3,6 +3,7 @@
 namespace CommerceBlocks\Blocks\ProductGrid;
 
 use CommerceBlocks\Assets\Assets;
+use CommerceBlocks\Modules\Compare\CompareStore;
 use CommerceBlocks\Modules\Wishlist\Wishlist;
 use CommerceBlocks\Modules\Wishlist\WishlistStore;
 use CommerceBlocks\Query\ProductQuery;
@@ -17,6 +18,12 @@ use CommerceBlocks\Support\Templates;
  * endpoint can reuse the exact same card templates.
  */
 class Renderer {
+
+	/**
+	 * The compare bar is fixed to the viewport and reports a page-level list, so
+	 * only the first grid on the page emits it.
+	 */
+	private static bool $compare_shell_rendered = false;
 
 	private const DISPLAY_DEFAULTS = array(
 		'image'               => true,
@@ -84,6 +91,7 @@ class Renderer {
 		// served to the next. DONOTCACHEPAGE is the flag WP Super Cache, W3 Total
 		// Cache and Batcache all honour.
 		$per_visitor = ! empty( $attributes['display']['wishlist'] )
+			|| ! empty( $attributes['display']['compare'] )
 			|| in_array( $attributes['queryType'], array( 'wishlist', 'recently_viewed' ), true );
 
 		if ( $per_visitor && ! defined( 'DONOTCACHEPAGE' ) ) {
@@ -185,9 +193,61 @@ class Renderer {
 			$output .= self::render_quick_view_shell();
 		}
 
+		$output .= self::render_compare_shell( $attributes );
+
 		$output .= '</div>';
 
 		self::register_interactivity_state();
+
+		return $output;
+	}
+
+	/**
+	 * Compare bar and drawer, rendered at most once per page.
+	 *
+	 * The bar is fixed to the viewport, so a second copy from a second grid would
+	 * sit on top of the first. It is also a page-level object rather than a block
+	 * one: the list it reports is the visitor's, not this grid's.
+	 *
+	 * The count is server-rendered and the bar's `hidden` follows it, so a
+	 * returning visitor sees their comparison immediately instead of watching the
+	 * bar appear a moment after the page settles.
+	 *
+	 * @param array $attributes Normalized attributes.
+	 */
+	private static function render_compare_shell( array $attributes ): string {
+		if ( empty( $attributes['display']['compare'] ) || self::$compare_shell_rendered ) {
+			return '';
+		}
+
+		self::$compare_shell_rendered = true;
+
+		$count = CompareStore::count();
+
+		$output  = '<div class="cb-compare" data-cb-compare>';
+		$output .= '<div class="cb-compare__bar" data-cb-compare-bar' . ( $count > 0 ? '' : ' hidden' ) . '>';
+		$output .= '<p class="cb-compare__status">';
+		$output .= '<span class="cb-compare__count" data-cb-compare-count>' . esc_html( number_format_i18n( $count ) ) . '</span> ';
+		$output .= '<span>' . esc_html__( 'selected to compare', 'commerce-blocks' ) . '</span>';
+		$output .= '</p>';
+		$output .= '<button type="button" class="cb-compare__open" data-cb-compare-open>' . esc_html__( 'Compare', 'commerce-blocks' ) . '</button>';
+		$output .= '<button type="button" class="cb-compare__clear" data-cb-compare-clear>' . esc_html__( 'Clear', 'commerce-blocks' ) . '</button>';
+		$output .= '</div>';
+
+		$output .= '<div class="cb-compare__panel" data-cb-compare-panel hidden>';
+		$output .= '<div class="cb-compare__backdrop" data-cb-compare-close></div>';
+		$output .= '<div class="cb-compare__dialog" role="dialog" aria-modal="true" aria-labelledby="cb-compare-title" tabindex="-1">';
+		$output .= '<div class="cb-compare__header">';
+		$output .= '<h2 class="cb-compare__title" id="cb-compare-title">' . esc_html__( 'Compare products', 'commerce-blocks' ) . '</h2>';
+		$output .= '<button type="button" class="cb-compare__close" data-cb-compare-close>';
+		$output .= '<span class="screen-reader-text">' . esc_html__( 'Close comparison', 'commerce-blocks' ) . '</span>';
+		$output .= '<span aria-hidden="true">&times;</span>';
+		$output .= '</button>';
+		$output .= '</div>';
+		$output .= '<div class="cb-compare__body" data-cb-compare-body aria-live="polite"></div>';
+		$output .= '</div>';
+		$output .= '</div>';
+		$output .= '</div>';
 
 		return $output;
 	}
@@ -468,6 +528,13 @@ class Renderer {
 					'wishlistAdded'   => __( 'Added to wishlist', 'commerce-blocks' ),
 					'wishlistRemoved' => __( 'Removed from wishlist', 'commerce-blocks' ),
 					'wishlistFailed'  => __( 'Could not update your wishlist.', 'commerce-blocks' ),
+					'compareAdd'      => __( 'Add to comparison', 'commerce-blocks' ),
+					'compareRemove'   => __( 'Remove from comparison', 'commerce-blocks' ),
+					'compareAdded'    => __( 'Added to comparison', 'commerce-blocks' ),
+					'compareRemoved'  => __( 'Removed from comparison', 'commerce-blocks' ),
+					'compareCleared'  => __( 'Comparison cleared', 'commerce-blocks' ),
+					'compareOpened'   => __( 'Comparison opened.', 'commerce-blocks' ),
+					'compareFailed'   => __( 'Could not update your comparison.', 'commerce-blocks' ),
 				),
 			)
 		);

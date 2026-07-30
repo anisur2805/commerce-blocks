@@ -18,6 +18,11 @@ if ( empty( $commerce_blocks_settings['delete_data_on_uninstall'] ) ) {
 
 delete_option( 'commerce_blocks_settings' );
 
+// The wishlist page itself is deliberately left alone: it is a published page
+// the site may have edited or linked to, and deleting content on uninstall is
+// not ours to do. Only the "we already created one" marker goes.
+delete_option( 'commerce_blocks_wishlist_page_created' );
+
 /*
  * Remove per-user wishlist/compare state for every user.
  *

@@ -572,8 +572,7 @@ export default function Edit( { attributes, setAttributes } ) {
 					) }
 					<ToggleControl label={ __( 'Add to cart button', 'commerce-blocks' ) } checked={ display.addToCart } onChange={ ( v ) => setDisplay( 'addToCart', v ) } />
 					<ToggleControl
-						label={ __( 'Quick view button (placeholder)', 'commerce-blocks' ) }
-						help={ __( 'Button renders now; behavior ships in a future release.', 'commerce-blocks' ) }
+						label={ __( 'Quick view button', 'commerce-blocks' ) }
 						checked={ display.quickView }
 						onChange={ ( v ) => setDisplay( 'quickView', v ) }
 					/>
@@ -583,7 +582,8 @@ export default function Edit( { attributes, setAttributes } ) {
 						onChange={ ( v ) => setDisplay( 'wishlist', v ) }
 					/>
 					<ToggleControl
-						label={ __( 'Compare button (placeholder)', 'commerce-blocks' ) }
+						label={ __( 'Compare button', 'commerce-blocks' ) }
+						help={ __( 'Adds a compare bar and a side-by-side comparison table. Up to four products.', 'commerce-blocks' ) }
 						checked={ display.compare }
 						onChange={ ( v ) => setDisplay( 'compare', v ) }
 					/>

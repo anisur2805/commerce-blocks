@@ -7,7 +7,9 @@ use CommerceBlocks\Assets\Assets;
 use CommerceBlocks\Blocks\ProductGrid\Block;
 use CommerceBlocks\Blocks\ProductGrid\Patterns;
 use CommerceBlocks\Modules\ModuleRegistry;
+use CommerceBlocks\Modules\Compare\Compare;
 use CommerceBlocks\Modules\Wishlist\Wishlist;
+use CommerceBlocks\Rest\CompareController;
 use CommerceBlocks\Rest\ProductsController;
 use CommerceBlocks\Rest\QuickViewController;
 use CommerceBlocks\Rest\WishlistController;
@@ -46,6 +48,7 @@ class Plugin {
 		);
 
 		ModuleRegistry::instance()->register( new Wishlist() );
+		ModuleRegistry::instance()->register( new Compare() );
 		ModuleRegistry::instance()->boot_all();
 		Settings::instance()->init();
 
@@ -78,6 +81,7 @@ class Plugin {
 		( new ProductsController() )->register_routes();
 		( new QuickViewController() )->register_routes();
 		( new WishlistController() )->register_routes();
+		( new CompareController() )->register_routes();
 	}
 
 	public function on_before_woocommerce_init(): void {

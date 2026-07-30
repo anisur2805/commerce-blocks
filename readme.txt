@@ -4,7 +4,7 @@ Tags: woocommerce, product-grid, gutenberg-blocks, storefront, ecommerce
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,7 @@ The technical spine is server-side rendering (SSR) with the WordPress Interactiv
 * AJAX add-to-cart from the grid
 * Sale and new badges with configurable text and positioning
 * Quick View modal with an image gallery, quantity, stock detail, and add-to-cart for simple products
+* Compare: put up to four products side by side, with attribute rows that line up
 * Wishlist: save products from any card, kept in the account for signed-in shoppers and in a cookie for guests, with a dedicated wishlist page
 * Curated style controls with CSS custom properties
 * Fully accessible (WCAG 2.1 AA target)
@@ -61,6 +62,13 @@ Yes. The plugin uses CSS custom properties for all themeable values, and templat
 
 == Changelog ==
 
+= 1.4.0 =
+* Added Compare. The compare button on each card now works: pick up to four products and see them side by side in a table with price, rating, availability, SKU and every attribute any of them has.
+* Added a compare bar that appears once you pick something, with the count, a Compare button and Clear.
+* Added the `commerce-blocks/v1/compare` REST endpoint, a `commerce-blocks/compare_updated` action, a `commerce-blocks/compare_rows` filter and an overridable `compare-table.php` template.
+* The compare list is kept in the account for signed-in shoppers and in a cookie for guests, and a guest's list is merged into their account when they sign in — same as the wishlist.
+* Fixed the Quick View and Compare toggles in the editor still being labelled "(placeholder)".
+
 = 1.3.0 =
 * Added a Wishlist page, created for you on upgrade and changeable from Settings → Commerce Blocks, so shoppers have somewhere to see what they saved.
 * Added a "Wishlist (n)" link above the grid, with a count that stays in step as products are saved.
@@ -93,6 +101,9 @@ Yes. The plugin uses CSS custom properties for all themeable values, and templat
 * Initial release: Product Grid/List block with query builder, live AJAX filtering, numbered/load-more/infinite-scroll pagination, AJAX add-to-cart, badges, curated style controls, starter patterns, and theme-overridable templates.
 
 == Upgrade Notice ==
+
+= 1.4.0 =
+Adds a working Compare feature. No breaking changes.
 
 = 1.3.0 =
 Adds a Wishlist page and fixes card buttons going dead after a filter or page change. A "Wishlist" page is created on upgrade if you do not already have one set.

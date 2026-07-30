@@ -60,6 +60,10 @@ $commerce_blocks_in_wishlist = $commerce_blocks_show_wishlist && \CommerceBlocks
 // One label drives both the tooltip and the accessible name so the two can never drift.
 $commerce_blocks_wishlist_label = $commerce_blocks_in_wishlist ? __( 'Remove from wishlist', 'commerce-blocks' ) : __( 'Add to wishlist', 'commerce-blocks' );
 
+$commerce_blocks_in_compare = $commerce_blocks_show_compare && \CommerceBlocks\Modules\Compare\CompareStore::has( $commerce_blocks_product->get_id() );
+
+$commerce_blocks_compare_label = $commerce_blocks_in_compare ? __( 'Remove from comparison', 'commerce-blocks' ) : __( 'Add to comparison', 'commerce-blocks' );
+
 $commerce_blocks_gallery_ids = $commerce_blocks_secondary_hover ? $commerce_blocks_product->get_gallery_image_ids() : array();
 ?>
 <li class="<?php echo esc_attr( implode( ' ', array_map( 'sanitize_html_class', $commerce_blocks_classes ) ) ); ?>">
@@ -187,8 +191,8 @@ $commerce_blocks_gallery_ids = $commerce_blocks_secondary_hover ? $commerce_bloc
 						</button>
 					<?php endif; ?>
 					<?php if ( $commerce_blocks_show_compare ) : ?>
-						<button type="button" class="cb-card__action cb-card__action--compare" data-cb-module="compare" data-cb-placeholder="true" aria-disabled="true" title="<?php esc_attr_e( 'Compare — available in a future release', 'commerce-blocks' ); ?>">
-							<span class="screen-reader-text"><?php esc_html_e( 'Compare (coming soon)', 'commerce-blocks' ); ?></span>
+						<button type="button" class="cb-card__action cb-card__action--compare<?php echo $commerce_blocks_in_compare ? ' is-active' : ''; ?>" data-cb-module="compare" data-product-id="<?php echo esc_attr( (string) $commerce_blocks_product->get_id() ); ?>" aria-pressed="<?php echo $commerce_blocks_in_compare ? 'true' : 'false'; ?>" title="<?php echo esc_attr( $commerce_blocks_compare_label ); ?>">
+							<span class="screen-reader-text"><?php echo esc_html( $commerce_blocks_compare_label ); ?></span>
 							<span aria-hidden="true" class="dashicons dashicons-columns"></span>
 						</button>
 					<?php endif; ?>
